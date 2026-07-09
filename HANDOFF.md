@@ -3,7 +3,7 @@
 Snapshot of where the project stands, the decisions behind it, what's deliberately deferred,
 and recurring maintenance. Pair this with [`CLAUDE.md`](CLAUDE.md) (architecture / rebuild guide).
 
-Last updated: 2026-06-02 (feat/safe-alternatives-route-colors).
+Last updated: 2026-07-09 (update-blcrossmap-2026-07).
 
 > **Update this file (and CLAUDE.md) on every ship.** Bump "Last updated", add a Changelog
 > entry, and revise decisions/deferred items if they changed. A behavior change without a doc
@@ -17,6 +17,17 @@ Last updated: 2026-06-02 (feat/safe-alternatives-route-colors).
 
 ## Changelog (most recent first)
 
+- **2026-07-09 — Table update: Imipenem added (30 drugs)** (update-blcrossmap-2026-07): swapped
+  `public/BLcrossmap.xlsx` for an admin-supplied updated matrix. Adds **Imipenem** to the
+  Carbapenem class (blank/SAFE against every other drug, consistent with the existing
+  Ertapenem/Meropenem pattern) — added `Imipenem: 'IV'` to `DRUG_ROUTE` in `ResultsPanel.jsx` to
+  match. Also carries 11 new CAUTION (△) relationships that were previously blank/SAFE: among
+  Cefuroxime/Cefdinir/Cefixime, and between Ceftaroline and several 3rd/4th-gen cephalosporins
+  plus Ceftolozane/Cefiderocol/Aztreonam. The uploaded file was missing the "Allergy To ↓ \
+  Consider →" anchor cell (col A of the header row) that `parseSheetData` requires to locate the
+  table — restored it before committing (data cells untouched). Updated `parseTable.test.js`'s
+  real-file assertions from 29 → 30 drugs. 50 tests pass; build clean; verified in browser (drug
+  count badge shows "30 drugs", Imipenem renders in the Full Table Carbapenem column).
 - **2026-06-14 — Parser safety hardening** (fix/parser-safety-hardening): acts on the
   `REVIEW_FINDINGS.md` audit (PR #8). Fixed H1 (a header drug with a missing/blank/mistyped data
   row no longer silently returns LOW RISK — `parseSheetData` now throws if any header drug lacks a

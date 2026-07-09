@@ -37,8 +37,8 @@ describe('parseSheetData — real BLcrossmap.xlsx', () => {
     return;
   }
 
-  it('parses 29 drugs', () => {
-    expect(table.drugs).toHaveLength(29);
+  it('parses 30 drugs', () => {
+    expect(table.drugs).toHaveLength(30);
   });
 
   it('includes expected drugs', () => {
@@ -46,6 +46,7 @@ describe('parseSheetData — real BLcrossmap.xlsx', () => {
     expect(table.drugs).toContain('Aztreonam');
     expect(table.drugs).toContain('Meropenem');
     expect(table.drugs).toContain('Cefazolin');
+    expect(table.drugs).toContain('Imipenem');
   });
 
   it('assigns correct drug classes', () => {
