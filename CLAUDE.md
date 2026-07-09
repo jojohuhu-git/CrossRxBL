@@ -54,7 +54,7 @@ src/
     CandidateSelect.jsx   Single-select searchable typeahead (desired antibiotic)
     ResultsPanel.jsx      Verdict banner + "Why?" breakdown + Safe Alternatives table.
                           AlternativesTable: class-color accents, IV/PO route tags.
-    TableView.jsx         Interactive 29x29 matrix (Full Table tab)
+    TableView.jsx         Interactive 30x30 matrix (Full Table tab)
   tests/
     parseTable.test.js    Parser tests (incl. unknown-symbol rejection)
     assess.test.js        Verdict + alternatives tests (incl. exclusion invariants)
@@ -70,7 +70,7 @@ docs/
 ```
 Row 0  : Title row (ignored)
 Row 1  : "Drug Class →" in col A, then class labels (carried forward across blank cells)
-Row 2  : "Allergy To ↓ \ Consider →" in col A, then 29 drug names (one per column)
+Row 2  : "Allergy To ↓ \ Consider →" in col A, then 30 drug names (one per column)
 Rows 3+: one drug per row; col A = allergy drug; cols 1..N = matrix cells
 Below  : blank rows then a LEGEND block (ignored by the parser)
 ```
@@ -134,11 +134,11 @@ a code constant (another deliberate exception to the spreadsheet-only-data princ
 route is a clinical convenience annotation, not cross-reactivity science. Any drug not in the map
 gets no tag. Do NOT add route tags to the drop-downs, Why? breakdown, or Full Table matrix.
 
-Current map (verified 2026-06-02):
+Current map (verified 2026-07-09):
 - PO: Amoxicillin, Cefadroxil, Cephalexin, Cefprozil, Cefuroxime, Cefdinir, Cefixime, Cefpodoxime
 - IV: Ampicillin, Oxacillin, Penicillin G, Piperacillin, Cefazolin, Cefotetan, Cefoxitin,
       Ceftazidime, Ceftriaxone, Cefepime, Ceftaroline, Ceftolozane, Cefiderocol, Ertapenem,
-      Meropenem, Aztreonam
+      Imipenem, Meropenem, Aztreonam
 
 ## Class color tokens
 
@@ -182,7 +182,7 @@ Two tabs (state in `App.jsx`: `tab`, `allergies[]`, `candidate`, `result`):
 
 - **Cross-Reactivity Check** — `AllergySelect` (multi) + `CandidateSelect` (single, allergens
   excluded) + Check button → `ResultsPanel` (verdict banner, Why?, Safer Alternatives).
-- **View Full Table** — `TableView`: interactive 29×29 matrix with:
+- **View Full Table** — `TableView`: interactive 30×30 matrix with:
   - **Single page-scroll model.** The table has NO inner scroll box — `.matrix-scroll` is
     `width: max-content` with `overflow` removed, so the whole **page** scrolls as one surface
     (no nested-scroll "break"). The app header is `position: fixed` (so it stays full-width
@@ -194,7 +194,7 @@ Two tabs (state in `App.jsx`: `tab`, `allergies[]`, `candidate`, `result`):
     box, not the page). The `.matrix-overlay` divider layer is `z-index: 1` (below the sticky
     headers `z:2/3`) so the pinned header covers the lines behind it.
   - **Fixed table layout** (`table-layout: fixed` + a `<colgroup>`: row-head col 150px, every
-    drug col 38px). This keeps all 29 columns identical width — without it the class-band labels
+    drug col 38px). This keeps all 30 columns identical width — without it the class-band labels
     of small classes stretch their columns. Do not remove the colgroup.
   - **Class band** (generation headers) split into ≤2 short tokens via `splitClassLabel`
     ("2nd Gen" / "Ceph"). Wide groups (3+ cols) render horizontally stacked; narrow groups

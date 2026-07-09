@@ -152,6 +152,7 @@ const DRUG_ROUTE = {
   'Ceftolozane':   'IV',
   'Cefiderocol':   'IV',
   'Ertapenem':     'IV',
+  'Imipenem':      'IV',
   'Meropenem':     'IV',
   'Aztreonam':     'IV',
 };
