@@ -48,16 +48,21 @@ src/
                       loadTableFromUrl. Fail-loud on unknown symbols.
     assess.js         Verdict engine. assessCandidate(), buildAlternatives(), verdictMeta().
                       Also exports EXCLUDED_FROM_ALTERNATIVES (Set of 5 drugs).
+    drugFilters.js    Which drugs are shown: DRUG_ROUTES, DEFAULT_FILTERS, isDrugShown(),
+                      matchesRoute(). Display only; never changes a rating.
   components/
     AllergySelect.jsx     Multi-select searchable typeahead (allergies). Closes on each
                           selection (mirrors CandidateSelect single-select behavior).
-    CandidateSelect.jsx   Single-select searchable typeahead (desired antibiotic)
+    CandidateSelect.jsx   Single-select searchable typeahead (desired antibiotic, and the
+                          Full Table's "Find patient's allergy" box)
     ResultsPanel.jsx      Verdict banner + "Why?" breakdown + Safe Alternatives table.
-                          AlternativesTable: class-color accents, IV/PO route tags.
-    TableView.jsx         Interactive 30x30 matrix (Full Table tab)
+                          AlternativesTable: one row per class, IV and Oral columns.
+    RouteToggle.jsx       The All / IV / Oral buttons (both tabs)
+    TableView.jsx         Interactive matrix (Full Table tab), filtered on both axes
   tests/
     parseTable.test.js    Parser tests (incl. unknown-symbol rejection)
     assess.test.js        Verdict + alternatives tests (incl. exclusion invariants)
+    drugFilters.test.jsx  Route / less-used filters, rendered through the real components
 docs/
   UPDATING-THE-TABLE.md   Non-coder admin guide for swapping the table
 .github/workflows/
@@ -119,26 +124,33 @@ Cefaclor, Cefamandole, Cefoperazone, Ceftibuten, Cefotaxime
 ```
 
 **These drugs remain fully present everywhere else**: allergy drop-down, candidate drop-down,
-Full Table matrix. They are excluded ONLY from the safe-alternatives result. This is a deliberate
+Full Table matrix (where the "Hide less-used drugs" box, ticked by default, hides them until
+unticked). They are excluded ONLY from the safe-alternatives result. This is a deliberate
 code constant (an intentional exception to the "all data in the spreadsheet" principle) because
 US-availability filtering is not a cross-reactivity science concern.
 
 `assess.test.js` has two invariant tests asserting none of the 5 ever appear in `alternatives`.
 If you add or remove drugs from this list, update both the constant and those tests.
 
-## Route data model
+## Route data and filters (owner decisions, 2026-12-21)
 
-`ResultsPanel.jsx` exports a `DRUG_ROUTE` map (`{ [drugName]: 'IV' | 'PO' }`) used ONLY in the
-Safe Alternatives table to show a small muted `(IV)` or `(PO)` tag after each drug name. This is
-a code constant (another deliberate exception to the spreadsheet-only-data principle) because
-route is a clinical convenience annotation, not cross-reactivity science. Any drug not in the map
-gets no tag. Do NOT add route tags to the drop-downs, Why? breakdown, or Full Table matrix.
+`logic/drugFilters.js` holds `DRUG_ROUTES` (`{ [drugName]: ('IV' | 'PO')[] }`). It is a code
+constant (a deliberate exception to the spreadsheet-only-data principle) because route is a
+convenience label, not cross-reactivity science.
 
-Current map (verified 2026-07-09):
-- PO: Amoxicillin, Cefadroxil, Cephalexin, Cefprozil, Cefuroxime, Cefdinir, Cefixime, Cefpodoxime
-- IV: Ampicillin, Oxacillin, Penicillin G, Piperacillin, Cefazolin, Cefotetan, Cefoxitin,
-      Ceftazidime, Ceftriaxone, Cefepime, Ceftaroline, Ceftolozane, Cefiderocol, Ertapenem,
-      Imipenem, Meropenem, Aztreonam
+- **Both IV and oral:** Ampicillin, Cefuroxime.
+- **IV only, although also given IM:** Ceftriaxone, Penicillin G. There is no IM option.
+- **Button order is All, IV, Oral.** Under All, IV is the left column and Oral the right.
+- **Every visit starts at All with "Hide less-used drugs" ticked** (`DEFAULT_FILTERS`).
+- **The app must not remember anything entered before.** No localStorage, sessionStorage or
+  cookies; search boxes set `autoComplete="off"`; `main.jsx` reloads a page the browser brings
+  back from its Back/Forward cache. The two tabs share filters in page memory only.
+- **The filter applies to BOTH axes of the matrix.** Filtering only the columns left IV drugs
+  showing under Oral, which the owner reported as a bug. One exception: the allergy picked in
+  the search box always gets a row, so an oral-only clinic can look up an IV drug allergy.
+- **"Less-used" is the same list as `EXCLUDED_FROM_ALTERNATIVES`.** Do not start a second list.
+- A drug with no route (just added to the spreadsheet) shows under every filter and is listed
+  as "Route not listed". Never drop it silently. Add its route to `DRUG_ROUTES`.
 
 ## Class color tokens
 
@@ -178,56 +190,42 @@ keep the warm/cool alternation so neighbors stay distinguishable.
 
 ## UI structure
 
-Two tabs (state in `App.jsx`: `tab`, `allergies[]`, `candidate`, `result`):
+Two tabs, in the header bar (state in `App.jsx`: `tab`, `filters`, `allergies[]`, `candidate`,
+`result`):
 
 - **Cross-Reactivity Check** — `AllergySelect` (multi) + `CandidateSelect` (single, allergens
-  excluded) + Check button → `ResultsPanel` (verdict banner, Why?, Safer Alternatives).
-- **View Full Table** — `TableView`: interactive 30×30 matrix with:
-  - **Single page-scroll model.** The table has NO inner scroll box — `.matrix-scroll` is
-    `width: max-content` with `overflow` removed, so the whole **page** scrolls as one surface
-    (no nested-scroll "break"). The app header is `position: fixed` (so it stays full-width
-    during horizontal page scroll); `body` has `padding-top: 58px` to compensate. The drug-name
-    header row (`.col-head`) and the "Allergy/Consider" corner are `position: sticky; top: 58px`
-    (pinned below the fixed header); the allergy column (`.row-head`) is `sticky; left: 0`.
-    **Do NOT re-add `overflow`/`max-height` to `.matrix-scroll`** — an inner scroll container
-    re-introduces the scroll "break" and un-pins the column headers (sticky then sticks to the
-    box, not the page). The `.matrix-overlay` divider layer is `z-index: 1` (below the sticky
-    headers `z:2/3`) so the pinned header covers the lines behind it.
-  - **Fixed table layout** (`table-layout: fixed` + a `<colgroup>`: row-head col 150px, every
-    drug col 38px). This keeps all 30 columns identical width — without it the class-band labels
-    of small classes stretch their columns. Do not remove the colgroup.
-  - **Class band** (generation headers) split into ≤2 short tokens via `splitClassLabel`
-    ("2nd Gen" / "Ceph"). Wide groups (3+ cols) render horizontally stacked; narrow groups
-    (1–2 cols) render vertically. "Siderophore Ceph" is special-cased to just "Siderophore".
-  - **Two-tone blue shading** alternating per class group on BOTH column and row headers
-    (`--class-a` #34679a dark / `--class-b` #bcd6ef light; text color flips per shade).
-    Jump-to-class buttons are color-matched via `CLASS_SHADE_COLORS`.
-  - **Class dividers = absolutely-positioned overlay lines** (`.matrix-overlay` inside the
-    `position:relative` `.matrix-scroll`), measured in a `useLayoutEffect` via
-    `getBoundingClientRect().left/top - tableRect` (scroll-invariant). NOT per-cell borders or
-    box-shadows — those get occluded by the sticky headers / overwritten by hover state, which
-    caused the long-standing "navy line cut off" bug. See "Table rendering pitfalls" below.
-  - **Hover crosshair** (row+col highlight) and **click-to-lock** focus with a plain-language
-    readout ("Allergic to X → considering Y: AVOID — …")
-  - **Search** scoped to the **allergy row** only; manual scroll subtracts the sticky header
-    height so the matched row is not hidden (do not revert to `scrollIntoView`)
-  - **Jump-to-class** scrolls the **candidate columns** by generation
-  - **"Check this pair →"** button lifts the pair into the Check tab (`onCheckPair` prop) and
-    runs the assessment
-  - Keyboard: cells/headers are focusable with Enter/Space to select
-  - **Saturated red/amber cell fills** with dark glyphs (matrix only — do not restyle the
-    verdict banner, badges, legend, or focus readout)
+  excluded) + Check button → `ResultsPanel` (verdict banner, Why?, Safe Alternatives). On a phone
+  the order is inputs, result, disclaimer, help (`.order-*` classes), so the verdict shows
+  without scrolling.
+  - **Safe Alternatives** is one row per class with IV and Oral columns. No "Low Risk" chips: the
+    title and the note below the table already say it. **Keep that note** (safety invariant 3).
+- **View Full Table** — `TableView`:
+  - **On desktop the table is `width: 100%` of its card with `table-layout: fixed`**, so it can
+    never run past the white card. Do not give columns a pixel width or the wrap a narrower
+    max-width; that caused the original overflow. The page is the only thing that scrolls: do
+    not add `overflow` to `.matrix-box` there, or the pinned drug names stop pinning.
+  - **On a phone (≤700px) `.matrix-box` is its own scroll area**, so names stay pinned both ways
+    and page text keeps its normal size. The owner chose the grid only; a list view was
+    rejected. "Swipe the grid sideways" shows because a row can look all clear while its red
+    squares are off-screen.
+  - **≤14 columns** (`FEW_COLUMNS`, i.e. Oral): names written across, not up. Fits a phone with
+    no sideways scrolling.
+  - **The top-left corner is blank on purpose** (owner, 2026-12-21). The matrix is currently
+    symmetric, so reading it either way gives the same answer. If a future table is NOT
+    symmetric, ask the owner about bringing the axis labels back.
+  - **Two-tone blue shading** alternates per class on both axes (`--class-a` / `--class-b`).
+    Shades come from the full drug list, so a class keeps its color when filtered.
+  - **Class dividers are plain cell borders**, which works because the table uses
+    `border-collapse: separate` (under `collapse`, sticky headers lose their borders). There is
+    no measured overlay any more.
+  - Hover crosshair, click-to-select readout in plain language, "Check this pair", and
+    "Find patient's allergy", which scrolls to the row (`scroll-margin-top` keeps it clear of
+    the pinned headers). Cells and headers work with Enter/Space.
+  - A missing rating **throws**; it must never look like a blank "low risk" square.
 
-### Table rendering pitfalls (learned the hard way)
-- **Never put a per-render array in a hook dependency.** The overlay `useLayoutEffect` must
-  depend on `[drugs]`, NOT `classGroups` (which is rebuilt every render) — the latter loops
-  (measure → setState → re-render → measure…), throws "max update depth", and blanks the whole
-  app. `npm run build` passes while the app is broken, so **always verify in the browser**.
-- **Measure overlay positions with `getBoundingClientRect` relative to the table**, not
-  `offsetLeft`/`offsetParent` accumulation — the sticky headers make the accumulation drift
-  (~1 column), misaligning the dividers.
-- The overlay lives inside `.matrix-scroll` and scrolls with content because both share the
-  table's coordinate origin. `cellRect.left - tableRect.left` is scroll-invariant.
+`npm run build` can pass while the app is broken, so **always verify in the browser**, on both a
+desktop and a phone width. Never put a per-render array in a hook dependency: it once caused an
+infinite loop that blanked the app.
 
 ## Design tokens (`index.css :root`)
 
@@ -259,7 +257,8 @@ parser fails loud by design.
 
 ## Testing
 
-- `npm test` (Vitest, node env). 50 tests across `parseTable.test.js` + `assess.test.js`.
+- `npm test` (Vitest, node env). 68 tests across `parseTable.test.js`, `assess.test.js` and
+  `drugFilters.test.jsx`.
 - Parser tests MUST keep covering **unknown-symbol rejection** (the fail-loud invariant) and the
   blank=SAFE case.
 - Verdict tests MUST keep covering worst-case-across-allergies, candidate-is-allergen, and the

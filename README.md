@@ -24,8 +24,11 @@ Live site: <https://jojohuhu-git.github.io/CrossRxBL/>
 | **CAUTION** (amber) | Similar R1 side chain — some risk |
 | **LOW RISK** (green) | Dissimilar R1 side chain — <5% cross-reactivity risk |
 
-The tool also lists **safer alternatives** — every drug in the table that is
-SAFE for **all** selected allergies, grouped by drug class.
+The tool also lists **Safe Alternatives** — drugs that are SAFE for **all**
+selected allergies, grouped by drug class, with IV and oral options side by side.
+Both the list and the full table can be narrowed to IV or oral drugs.
+
+Nothing you enter is saved. Reloading the page clears everything.
 
 ### Important limitation
 
@@ -80,6 +83,7 @@ CrossRxBL/
     logic/
       parseTable.js          Spreadsheet parser — pure functions, no DOM
       assess.js              Verdict + alternatives logic — pure functions
+      drugFilters.js         IV / oral routes and which drugs are shown
     components/
       AllergySelect.jsx      Multi-select typeahead for allergy drugs
       ResultsPanel.jsx       Verdict banner, Why? section, alternatives table
@@ -116,9 +120,9 @@ The parser reads `public/BLcrossmap.xlsx` (Sheet1) and expects:
 | `—` | SELF (same drug, diagonal) |
 | *blank* | SAFE |
 
-Unknown symbols produce a parse warning (shown in the UI) but are treated as
-SAFE to avoid silent failures. The parser throws a descriptive error if the file
-is missing, lacks the `"Allergy To"` header row, or has no data rows — it will
+An unknown symbol stops the table from loading, with an error on screen; it is
+never treated as SAFE. The parser also throws a descriptive error if the file is
+missing, lacks the `"Allergy To"` header row, or has no data rows — it will
 never silently produce wrong results.
 
 ---

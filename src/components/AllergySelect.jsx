@@ -78,41 +78,43 @@ export default function AllergySelect({ drugs, drugClass, selected, onAdd, onRem
 
   return (
     <div>
-      {selected.length > 0 && (
-        <div className="chip-list" role="list" aria-label="Selected allergens">
-          {selected.map((d) => (
-            <span key={d} className="chip" role="listitem">
-              {d}
-              <button
-                type="button"
-                onClick={() => onRemove(d)}
-                aria-label={`Remove ${d}`}
-              >
-                ×
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-
       <div className="typeahead-wrap">
-        <input
-          ref={inputRef}
-          type="text"
-          className="typeahead-input"
-          placeholder={selected.length === 0 ? 'Type to search for a drug…' : 'Add another drug…'}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setOpen(true);
-            setActiveIdx(0);
-          }}
-          onFocus={() => setOpen(true)}
-          onKeyDown={handleKeyDown}
-          aria-label="Search allergy drugs"
-          aria-autocomplete="list"
-          aria-expanded={open}
-        />
+        <div className="field-box">
+          {selected.length > 0 && (
+            <div className="chip-list" role="list" aria-label="Selected allergens">
+              {selected.map((d) => (
+                <span key={d} className="chip" role="listitem">
+                  {d}
+                  <button
+                    type="button"
+                    onClick={() => onRemove(d)}
+                    aria-label={`Remove ${d}`}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <input
+            ref={inputRef}
+            type="text"
+            className="typeahead-input"
+            id="allergy-typeahead"
+            placeholder={selected.length === 0 ? 'Type or choose one or more…' : 'Add another…'}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
+              setActiveIdx(0);
+            }}
+            onFocus={() => setOpen(true)}
+            onKeyDown={handleKeyDown}
+            aria-autocomplete="list"
+            aria-expanded={open}
+            autoComplete="off"
+          />
+        </div>
 
         {open && filtered.length > 0 && (
           <div ref={dropRef} className="typeahead-dropdown" role="listbox">

@@ -3,7 +3,7 @@
 Snapshot of where the project stands, the decisions behind it, what's deliberately deferred,
 and recurring maintenance. Pair this with [`CLAUDE.md`](CLAUDE.md) (architecture / rebuild guide).
 
-Last updated: 2026-07-09 (update-blcrossmap-2026-07).
+Last updated: 2026-12-21 (feat/fit-table-route-filter).
 
 > **Update this file (and CLAUDE.md) on every ship.** Bump "Last updated", add a Changelog
 > entry, and revise decisions/deferred items if they changed. A behavior change without a doc
@@ -13,9 +13,20 @@ Last updated: 2026-07-09 (update-blcrossmap-2026-07).
 
 - Live: https://jojohuhu-git.github.io/CrossRxBL/
 - `main` is deployed via GitHub Actions; every push to `main` redeploys.
-- 50 unit tests passing; build clean.
+- 68 unit tests passing; build clean.
 
 ## Changelog (most recent first)
+
+- **2026-12-21 — Table fits its card; IV / Oral filter; less scrolling** (feat/fit-table-route-filter):
+  the full table no longer runs past the white card. All / IV / Oral buttons on both tabs and a
+  "Hide less-used drugs" box (ticked at the start of every visit) filter both sides of the grid.
+  Safe Alternatives is one row per class with IV and Oral columns and no Low Risk chips. On a
+  phone the verdict comes before the disclaimer, and the grid scrolls in its own box. Tabs moved
+  into the header. The allergy search scrolls to its row again (it had done nothing since PR #6);
+  the jump-to-class buttons, also dead since PR #6, were removed. The R1-only caution now shows
+  on the full table too. Ampicillin and cefuroxime are listed as both IV and oral. No ratings or
+  verdict logic changed. 68 tests pass; build clean; checked in a browser at 390, 768, 1024, 1280
+  and 1440 px wide.
 
 - **2026-07-09 — Table update: Imipenem added (30 drugs)** (update-blcrossmap-2026-07): swapped
   `public/BLcrossmap.xlsx` for an admin-supplied updated matrix. Adds **Imipenem** to the
@@ -71,13 +82,10 @@ Last updated: 2026-07-09 (update-blcrossmap-2026-07).
 
 - **Cross-Reactivity Check tab** — multi-allergy select (closes on each selection) + candidate
   select → Avoid / Caution / Low-risk verdict, per-allergy "Why?" breakdown, and a Safe
-  Alternatives table grouped by class (class-color accents, IV/PO route tags).
-- **View Full Table tab** — interactive 29×29 matrix: single page-scroll (fixed app header,
-  drug-name row + allergy column pinned), fixed-layout uniform columns, two-tone blue class
-  shading on both axes (color-matched jump buttons), split class-band labels, overlay class
-  dividers (continuous + aligned), hover crosshair, click-to-lock plain-language readout,
-  allergy-row search, jump-to-class column nav, "Check this pair →" cross-tab handoff,
-  keyboard-selectable cells, and saturated red/amber fills (legend swatches match).
+  Alternatives table with one row per class and IV / Oral columns.
+- **View Full Table tab** — interactive matrix that always fits its card: All / IV / Oral and
+  less-used filters on both axes, pinned drug names, two-tone class shading, hover crosshair,
+  plain-language readout, allergy search, "Check this pair" handoff to the Check tab.
 - **Single source of truth** — `public/BLcrossmap.xlsx`, parsed in-browser; nothing hardcoded.
 - **Fail-loud parser** — unknown cell symbols block the load instead of being treated as safe.
 - **Shield favicon** (`public/favicon.svg`); blue palette matched to the reference mockup.
@@ -101,8 +109,10 @@ Last updated: 2026-07-09 (update-blcrossmap-2026-07).
 - **Directional matrix.** Allergy = row, candidate = column; symmetry is not assumed.
 - **Vibrancy via background, not symbol.** Saturated cell fills read fastest across a dense grid;
   symbols kept dark for contrast.
-- **Class dividers via inset box-shadow,** because per-cell `border` drops out on tinted cells
-  under `border-collapse: collapse`.
+- **Class dividers are plain cell borders** on a `border-collapse: separate` table.
+- **Filters, button order, starting state and "remember nothing"** — owner decisions of
+  2026-12-21, listed in CLAUDE.md ("Route data and filters"). The phone list view was tried in a
+  mockup and rejected; the axis labels in the grid's top-left corner were removed on request.
 
 ## Deferred / not done (intentional)
 
@@ -133,14 +143,12 @@ Last updated: 2026-07-09 (update-blcrossmap-2026-07).
   (base path); plain `localhost:5173` 404s.
 - The preview/verification tooling in this workspace is bound to a different project root; to
   preview CrossRxBL, run `npm run dev` and open the URL (or point a browser preview at port 5173).
-- Specific manual check that has caught regressions: on the Full Table tab, search `cefaclor` →
-  the Cefaclor **row** highlights and is fully visible below the sticky header, and the Cefaclor
-  **column** is NOT highlighted.
+- Manual checks that have caught regressions, on the Full Table tab: search `aztreonam` → its
+  **row** highlights and scrolls into view below the pinned headers; press Oral → no IV-only
+  drug on **either** side.
 - **Always verify the Full Table in a browser, not just `npm run build`.** A bad hook dependency
   (a per-render array like `classGroups` in a `useLayoutEffect` dep) caused an infinite render
   loop that blanked the whole app while the build stayed green. If the page is blank, check the
   browser console for "Maximum update depth exceeded".
-- Class-divider overlay lines must be measured with `getBoundingClientRect` relative to the
-  table (not `offsetLeft` accumulation) or they drift ~1 column and misalign.
 - `git status` before committing: Vite's `.vite/` cache (now gitignored) and `dist/` should
   never be committed.

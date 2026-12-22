@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 
 /**
- * CandidateSelect — single-select searchable typeahead for candidate antibiotic.
+ * CandidateSelect — single-select searchable typeahead. Used for the antibiotic being
+ * considered, and for finding the patient's allergy on the Full Table tab.
  *
  * Props:
  *   options      : string[]         available drug names (already excludes selected allergens)
@@ -9,8 +10,12 @@ import { useState, useRef, useEffect } from 'react';
  *   value        : string           currently selected drug ('' if none)
  *   onChange(drug): fn              called with the chosen drug string
  *   disabled     : bool
+ *   id, label, placeholder : string   for the text box
  */
-export default function CandidateSelect({ options, drugClass, value, onChange, disabled }) {
+export default function CandidateSelect({
+  options, drugClass, value, onChange, disabled = false,
+  id, label, placeholder = 'Type or choose one…',
+}) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
@@ -88,52 +93,55 @@ export default function CandidateSelect({ options, drugClass, value, onChange, d
   }
 
   // Placeholder text
-  const placeholder = disabled
+  const shownPlaceholder = disabled
     ? 'No drugs available'
     : value
     ? ''   // show value chip below, keep input empty
-    : 'Type to search for a drug…';
+    : placeholder;
 
   return (
     <div>
-      {/* Selected value chip — shown when a drug is chosen */}
-      {value && (
-        <div className="chip-list" style={{ marginBottom: 6 }}>
-          <span className="chip" role="status" aria-label={`Selected: ${value}`}>
-            {value}
-            <button
-              type="button"
-              onClick={handleClear}
-              aria-label={`Clear selection: ${value}`}
-              disabled={disabled}
-            >
-              ×
-            </button>
-          </span>
-        </div>
-      )}
-
       <div className="typeahead-wrap">
-        <input
-          ref={inputRef}
-          type="text"
-          className="typeahead-input"
-          placeholder={placeholder}
-          value={query}
-          disabled={disabled}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setOpen(true);
-            setActiveIdx(0);
-            // If user types while a value is selected, clear the selection
-            if (value) onChange('');
-          }}
-          onFocus={() => { if (!disabled) setOpen(true); }}
-          onKeyDown={handleKeyDown}
-          aria-label="Search candidate antibiotic"
-          aria-autocomplete="list"
-          aria-expanded={open}
-        />
+        <div className="field-box">
+          {/* Selected value chip — shown when a drug is chosen */}
+          {value && (
+            <div className="chip-list">
+              <span className="chip" role="status" aria-label={`Selected: ${value}`}>
+                {value}
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  aria-label={`Clear selection: ${value}`}
+                  disabled={disabled}
+                >
+                  ×
+                </button>
+              </span>
+            </div>
+          )}
+          <input
+            ref={inputRef}
+            type="text"
+            className="typeahead-input"
+            id={id}
+            placeholder={shownPlaceholder}
+            value={query}
+            disabled={disabled}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
+              setActiveIdx(0);
+              // If user types while a value is selected, clear the selection
+              if (value) onChange('');
+            }}
+            onFocus={() => { if (!disabled) setOpen(true); }}
+            onKeyDown={handleKeyDown}
+            aria-label={label}
+            aria-autocomplete="list"
+            aria-expanded={open}
+            autoComplete="off"
+          />
+        </div>
 
         {open && !disabled && filtered.length > 0 && (
           <div ref={dropRef} className="typeahead-dropdown" role="listbox">
