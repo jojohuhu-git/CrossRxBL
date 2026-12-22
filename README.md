@@ -14,7 +14,8 @@ Live site: <https://jojohuhu-git.github.io/CrossRxBL/>
 ## What it does
 
 1. The clinician selects one or more **allergy drugs** the patient has reacted to.
-2. The clinician picks a **candidate antibiotic** they want to give.
+2. The tool lists the low-risk antibiotics. The clinician can also pick a **candidate antibiotic**
+   to check.
 3. The app looks up the R1 side-chain similarity between each allergen and the
    candidate in the bundled Excel table and returns the worst-case verdict:
 

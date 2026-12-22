@@ -4,28 +4,58 @@ import { matchesRoute, routesFor } from '../logic/drugFilters.js';
 import RouteToggle from './RouteToggle.jsx';
 
 /**
- * ResultsPanel — renders the verdict banner, Why? section, and Safe Alternatives.
+ * ResultsPanel — Safe Alternatives as soon as there is an allergy; the verdict banner and
+ * Why? section above it once a specific drug is chosen.
+ *
+ *   alternatives : low-risk drugs for every listed allergy; null before any allergy is chosen
+ *   result       : verdict for `candidate`; null until one is chosen
  */
-export default function ResultsPanel({ result, candidate, route, onRouteChange }) {
-  if (!result) {
+export default function ResultsPanel({ result, candidate, alternatives, route, onRouteChange }) {
+  if (!alternatives) {
     return (
       <div className="results-panel">
         <div className="results-empty card">
-          <p>
-            Choose the patient's allergy and the antibiotic you are considering, then
-            select <strong>Check Cross-Reactivity</strong>.
-          </p>
+          <p>Choose the patient's allergy to see which antibiotics are low risk.</p>
         </div>
       </div>
     );
   }
 
-  const { verdict, driverRows, alternatives } = result;
-  const meta = verdictMeta(verdict, candidate);
-
   return (
     <div className="results-panel">
-      {/* Verdict banner */}
+      {result && <Verdict result={result} candidate={candidate} />}
+
+      {/* Safe Alternatives */}
+      <div className="card">
+        <div className="alt-header">
+          <div className="card-title">Safe Alternatives (low risk for all listed allergies)</div>
+          <RouteToggle route={route} onChange={onRouteChange} />
+        </div>
+        {alternatives.length === 0 ? (
+          <p className="no-alts">
+            No beta-lactams in this table are rated SAFE for all selected allergies.
+            Consider non-beta-lactam antibiotics or allergy testing.
+          </p>
+        ) : (
+          <>
+            <AlternativesTable alternatives={alternatives} route={route} onShowAll={() => onRouteChange('all')} />
+            <p className="safety-note">
+              "Low risk" means the R1 side chain is dissimilar to all listed allergens.
+              This does NOT account for R2 side chains, reaction severity, or other allergy
+              mechanisms. Always verify patient history and apply clinical judgment.
+            </p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The answer for one drug: banner, then the reason for each allergy. */
+function Verdict({ result: { verdict, driverRows }, candidate }) {
+  const meta = verdictMeta(verdict, candidate);
+  return (
+    <>
       <div className={`verdict-banner ${meta.cssClass}`} role="alert" aria-live="polite">
         <div className="verdict-body">
           <div className="verdict-label">{meta.label}</div>
@@ -33,7 +63,6 @@ export default function ResultsPanel({ result, candidate, route, onRouteChange }
         </div>
       </div>
 
-      {/* Why? section */}
       <div className="card why-card">
         <div className="card-title">Why?</div>
         {driverRows.map((row) => (
@@ -59,30 +88,7 @@ export default function ResultsPanel({ result, candidate, route, onRouteChange }
           </p>
         )}
       </div>
-
-      {/* Safe Alternatives */}
-      <div className="card">
-        <div className="alt-header">
-          <div className="card-title">Safe Alternatives (low risk for all listed allergies)</div>
-          <RouteToggle route={route} onChange={onRouteChange} />
-        </div>
-        {alternatives.length === 0 ? (
-          <p className="no-alts">
-            No beta-lactams in this table are rated SAFE for all selected allergies.
-            Consider non-beta-lactam antibiotics or allergy testing.
-          </p>
-        ) : (
-          <>
-            <AlternativesTable alternatives={alternatives} route={route} onShowAll={() => onRouteChange('all')} />
-            <p className="safety-note">
-              "Low risk" means the R1 side chain is dissimilar to all listed allergens.
-              This does NOT account for R2 side chains, reaction severity, or other allergy
-              mechanisms. Always verify patient history and apply clinical judgment.
-            </p>
-          </>
-        )}
-      </div>
-    </div>
+    </>
   );
 }
 

@@ -3,7 +3,7 @@
 Snapshot of where the project stands, the decisions behind it, what's deliberately deferred,
 and recurring maintenance. Pair this with [`CLAUDE.md`](CLAUDE.md) (architecture / rebuild guide).
 
-Last updated: 2026-12-21 (feat/fit-table-route-filter).
+Last updated: 2026-12-21 (feat/square-grid-safe-list).
 
 > **Update this file (and CLAUDE.md) on every ship.** Bump "Last updated", add a Changelog
 > entry, and revise decisions/deferred items if they changed. A behavior change without a doc
@@ -13,9 +13,18 @@ Last updated: 2026-12-21 (feat/fit-table-route-filter).
 
 - Live: https://jojohuhu-git.github.io/CrossRxBL/
 - `main` is deployed via GitHub Actions; every push to `main` redeploys.
-- 77 unit tests passing; build clean.
+- 81 unit tests passing; build clean.
 
 ## Changelog (most recent first)
+
+- **2026-12-21 — Square grid; safe list from the allergy alone** (feat/square-grid-safe-list): on
+  desktop every matrix cell is a true square (they were about 50 × 23 px) and the controls sit
+  beside the grid on wide screens. The check screen opens with only the allergy box; entering an
+  allergy shows Safe Alternatives and a second box, "Check a specific antibiotic", which gives its
+  answer on choosing a drug. The Check button is gone. "Check this pair" and Clear are gone; selecting a square again
+  clears it. Changing tabs goes back to All. No
+  ratings or verdict logic changed. 81 tests pass; build clean; checked in a browser from 375 to
+  1920 px wide.
 
 - **2026-12-21 — Simpler drug typing** (feat/fit-table-route-filter): one plain `DrugPicker` box
   replaces `AllergySelect` and `CandidateSelect`. Fixes: a full name typed and tabbed past was
@@ -84,11 +93,11 @@ Last updated: 2026-12-21 (feat/fit-table-route-filter).
 
 ## What's built (done)
 
-- **Cross-Reactivity Check tab** — multi-allergy box + candidate box → Avoid / Caution / Low-risk verdict, per-allergy "Why?" breakdown, and a Safe
+- **Cross-Reactivity Check tab** — multi-allergy box, then a box to check a specific drug → Avoid / Caution / Low-risk verdict, per-allergy "Why?" breakdown, and a Safe
   Alternatives table with one row per class and IV / Oral columns.
 - **View Full Table tab** — interactive matrix that always fits its card: All / IV / Oral and
   less-used filters on both axes, pinned drug names, two-tone class shading, hover crosshair,
-  plain-language readout, allergy search, "Check this pair" handoff to the Check tab.
+  plain-language readout, allergy search.
 - **Single source of truth** — `public/BLcrossmap.xlsx`, parsed in-browser; nothing hardcoded.
 - **Fail-loud parser** — unknown cell symbols block the load instead of being treated as safe.
 - **Shield favicon** (`public/favicon.svg`); blue palette matched to the reference mockup.

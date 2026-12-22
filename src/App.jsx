@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { loadTableFromUrl } from './logic/parseTable.js';
-import { assessCandidate } from './logic/assess.js';
+import { assessCandidate, buildAlternatives } from './logic/assess.js';
 import { DEFAULT_FILTERS } from './logic/drugFilters.js';
 import DrugPicker from './components/DrugPicker.jsx';
 import ResultsPanel from './components/ResultsPanel.jsx';
@@ -20,16 +20,12 @@ export default function App() {
   // Which tab is active: 'tool' (assessment) or 'table' (full matrix)
   const [tab, setTab] = useState('tool');
 
-  // Which drugs both tabs show. Page memory only: never saved, so a reload resets it.
+  // Which drugs are shown. Never saved, and changing tabs goes back to All (openTab).
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
 
   // Input state
   const [allergies, setAllergies] = useState([]);
   const [candidate, setCandidate] = useState('');
-
-  // Result state
-  const [result, setResult] = useState(null);
-  const [resultCandidate, setResultCandidate] = useState('');
 
   // Load table on mount
   useEffect(() => {
@@ -45,45 +41,31 @@ export default function App() {
       });
   }, []);
 
-  // Changing either input clears the old result, so it can never describe a different pair.
+  // Each tab opens on All (owner, 2026-12-21), so a route picked on one never narrows the other.
+  function openTab(id) {
+    if (id === tab) return;
+    setTab(id);
+    setFilters((f) => ({ ...f, route: DEFAULT_FILTERS.route }));
+  }
+
+  // With no allergy left, drop the drug too: its box is hidden, so it must not wait there
+  // and reappear with the next patient's allergy.
   function handleAllergies(next) {
     setAllergies(next);
-    setResult(null);
+    if (next.length === 0) setCandidate('');
   }
 
-  function handleCandidate([drug = '']) {
-    setCandidate(drug);
-    setResult(null);
-  }
-
-  function runCheck(currentAllergies, currentCandidate) {
-    if (!tableData || currentAllergies.length === 0 || !currentCandidate) return;
-    const assessment = assessCandidate({
-      allergies: currentAllergies,
-      candidate: currentCandidate,
-      drugs: tableData.drugs,
-      drugClass: tableData.drugClass,
-      matrix: tableData.matrix,
-    });
-    setResult(assessment);
-    setResultCandidate(currentCandidate);
-  }
-
-  function handleCheck() {
-    runCheck(allergies, candidate);
-  }
-
-  // Task 3: cross-tab "Check this pair" callback from TableView
-  function handleCheckPair(allergyDrug, candidateDrug) {
-    const newAllergies = [allergyDrug];
-    setAllergies(newAllergies);
-    setCandidate(candidateDrug);
-    setTab('tool');
-    // Run assessment immediately with the new pair
-    runCheck(newAllergies, candidateDrug);
-  }
-
-  const canCheck = tableData && allergies.length > 0 && candidate;
+  // The safe list needs only the allergies, so it shows without naming a drug to consider.
+  // Both answers are worked out from what is on screen now, so neither can be out of date.
+  const hasAllergy = Boolean(tableData) && allergies.length > 0;
+  const inputs = hasAllergy && {
+    allergies,
+    drugs: tableData.drugs,
+    drugClass: tableData.drugClass,
+    matrix: tableData.matrix,
+  };
+  const alternatives = hasAllergy ? buildAlternatives(inputs) : null;
+  const result = hasAllergy && candidate ? assessCandidate({ ...inputs, candidate }) : null;
 
   return (
     <>
@@ -97,7 +79,7 @@ export default function App() {
                 type="button"
                 className={`tab-btn ${tab === id ? 'active' : ''}`}
                 aria-current={tab === id ? 'page' : undefined}
-                onClick={() => setTab(id)}
+                onClick={() => openTab(id)}
               >
                 {label}
               </button>
@@ -154,7 +136,6 @@ export default function App() {
               tableData={tableData}
               filters={filters}
               onFiltersChange={setFilters}
-              onCheckPair={handleCheckPair}
             />
           </div>
         )}
@@ -177,22 +158,22 @@ export default function App() {
                   takenNote="is already added"
                 />
 
-                <label className="field-label" htmlFor="candidate-typeahead">Antibiotic you are considering</label>
-                <DrugPicker
-                  id="candidate-typeahead"
-                  placeholder="Type or choose one…"
-                  drugs={tableData.drugs}
-                  selected={candidate ? [candidate] : []}
-                  onChange={handleCandidate}
-                  taken={allergies}
-                  takenNote="is listed as an allergy"
-                />
-
-                {/* aria-disabled, not disabled: a disabled button is skipped by Tab and ignores the
-                    click that also accepts the drug name just typed. runCheck() guards it. */}
-                <button type="button" className="btn-check" onClick={handleCheck} aria-disabled={!canCheck}>
-                  Check Cross-Reactivity
-                </button>
+                {/* Hidden until there is an allergy, so an empty second box never looks like a
+                    step still to do (owner, 2026-12-21). The safe list appears with it. */}
+                {hasAllergy && (
+                  <>
+                    <label className="field-label" htmlFor="candidate-typeahead">Check a specific antibiotic</label>
+                    <DrugPicker
+                      id="candidate-typeahead"
+                      placeholder="Type or choose one…"
+                      drugs={tableData.drugs}
+                      selected={candidate ? [candidate] : []}
+                      onChange={([drug = '']) => setCandidate(drug)}
+                      taken={allergies}
+                      takenNote="is listed as an allergy"
+                    />
+                  </>
+                )}
               </div>
 
               <details className="card how-it-works order-help">
@@ -227,7 +208,8 @@ export default function App() {
 
             <ResultsPanel
               result={result}
-              candidate={resultCandidate}
+              candidate={candidate}
+              alternatives={alternatives}
               route={filters.route}
               onRouteChange={(route) => setFilters((f) => ({ ...f, route }))}
             />

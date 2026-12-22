@@ -82,6 +82,10 @@ export default function DrugPicker({
       else settle();
     } else if (e.key === 'Escape') {
       close();
+    } else if (e.key === 'Tab') {
+      // Settle now, not on blur: choosing an allergy can add the next box, and it has to
+      // exist before the browser decides where Tab goes.
+      settle();
     }
   }
 
