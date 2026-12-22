@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { loadTableFromUrl } from './logic/parseTable.js';
 import { assessCandidate } from './logic/assess.js';
-import AllergySelect from './components/AllergySelect.jsx';
-import CandidateSelect from './components/CandidateSelect.jsx';
+import { DEFAULT_FILTERS } from './logic/drugFilters.js';
+import DrugPicker from './components/DrugPicker.jsx';
 import ResultsPanel from './components/ResultsPanel.jsx';
 import TableView from './components/TableView.jsx';
 
@@ -19,6 +19,9 @@ export default function App() {
 
   // Which tab is active: 'tool' (assessment) or 'table' (full matrix)
   const [tab, setTab] = useState('tool');
+
+  // Which drugs both tabs show. Page memory only: never saved, so a reload resets it.
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
 
   // Input state
   const [allergies, setAllergies] = useState([]);
@@ -42,15 +45,14 @@ export default function App() {
       });
   }, []);
 
-  function handleAddAllergy(drug) {
-    if (!allergies.includes(drug)) {
-      setAllergies((prev) => [...prev, drug]);
-      setResult(null); // clear stale result
-    }
+  // Changing either input clears the old result, so it can never describe a different pair.
+  function handleAllergies(next) {
+    setAllergies(next);
+    setResult(null);
   }
 
-  function handleRemoveAllergy(drug) {
-    setAllergies((prev) => prev.filter((d) => d !== drug));
+  function handleCandidate([drug = '']) {
+    setCandidate(drug);
     setResult(null);
   }
 
@@ -83,32 +85,28 @@ export default function App() {
 
   const canCheck = tableData && allergies.length > 0 && candidate;
 
-  // Candidate options: all drugs except those that are selected allergens
-  const candidateOptions = tableData
-    ? tableData.drugs.filter((d) => !allergies.includes(d))
-    : [];
-
   return (
     <>
       <header className="app-header">
         <h1>Beta-Lactam Cross-Reactivity Tool</h1>
-        <div className="header-right">
-          {/* Task 5: unified label — no "Beta" */}
-          <span className="header-tag">Clinical decision support tool</span>
-          {tableData && (
-            <span className="table-indicator">
-              Table: {tableData.fileName} · {tableData.drugCount} drugs
-            </span>
-          )}
-          {loading && (
-            <span className="table-indicator">Loading table…</span>
-          )}
-          {tableError && (
-            <span className="table-indicator" style={{ background: 'rgba(192,57,43,0.25)', borderColor: 'rgba(192,57,43,0.5)' }}>
-              Table error
-            </span>
-          )}
-        </div>
+        {tableData && (
+          <nav className="tab-bar" aria-label="Views">
+            {[['tool', 'Cross-Reactivity Check'], ['table', 'View Full Table']].map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={`tab-btn ${tab === id ? 'active' : ''}`}
+                aria-current={tab === id ? 'page' : undefined}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
+        <span className="header-tag">
+          {loading ? 'Loading table…' : tableError ? 'Table error' : 'Clinical decision support tool'}
+        </span>
       </header>
 
       <main>
@@ -132,25 +130,6 @@ export default function App() {
           </div>
         )}
 
-        {!loading && tableData && (
-          <div className="tab-bar">
-            <button
-              type="button"
-              className={`tab-btn ${tab === 'tool' ? 'active' : ''}`}
-              onClick={() => setTab('tool')}
-            >
-              Cross-Reactivity Check
-            </button>
-            <button
-              type="button"
-              className={`tab-btn ${tab === 'table' ? 'active' : ''}`}
-              onClick={() => setTab('table')}
-            >
-              View Full Table
-            </button>
-          </div>
-        )}
-
         {/* Persistent parse-warning strip — shown on BOTH tabs so a clinician
             on the Full Table or a single-pair verdict can't act on a degraded
             table without seeing the warning. */}
@@ -171,82 +150,72 @@ export default function App() {
 
         {!loading && tableData && tab === 'table' && (
           <div className="table-tab-wrap">
-            <TableView tableData={tableData} onCheckPair={handleCheckPair} />
+            <TableView
+              tableData={tableData}
+              filters={filters}
+              onFiltersChange={setFilters}
+              onCheckPair={handleCheckPair}
+            />
           </div>
         )}
 
         {!loading && tableData && tab === 'tool' && (
           <div className="app-body">
-            {/* LEFT: Inputs */}
+            {/* On a phone these stack in the order set by the .order-* classes: inputs, then
+                the result, then the disclaimer and help text. */}
             <div className="input-panel">
-              {/* Allergy input */}
-              <div className="card">
+              <div className="card order-inputs">
+                <label className="field-label" htmlFor="allergy-typeahead">Patient is allergic to</label>
+                <DrugPicker
+                  id="allergy-typeahead"
+                  placeholder="Type or choose one or more…"
+                  multiple
+                  drugs={tableData.drugs}
+                  selected={allergies}
+                  onChange={handleAllergies}
+                  taken={allergies}
+                  takenNote="is already added"
+                />
 
-                <div className="field-group">
-                  <label className="field-label">
-                    Select drug allergies
-                    <span className="sub">Select one or more beta-lactam antibiotics the patient is allergic to.</span>
-                  </label>
-                  <AllergySelect
-                    drugs={tableData.drugs}
-                    drugClass={tableData.drugClass}
-                    selected={allergies}
-                    onAdd={handleAddAllergy}
-                    onRemove={handleRemoveAllergy}
-                  />
-                </div>
+                <label className="field-label" htmlFor="candidate-typeahead">Antibiotic you are considering</label>
+                <DrugPicker
+                  id="candidate-typeahead"
+                  placeholder="Type or choose one…"
+                  drugs={tableData.drugs}
+                  selected={candidate ? [candidate] : []}
+                  onChange={handleCandidate}
+                  taken={allergies}
+                  takenNote="is listed as an allergy"
+                />
 
-                <div className="field-group" style={{ marginBottom: 0 }}>
-                  {/* Task 4: label kept as-is; CandidateSelect replaces the plain <select> */}
-                  <label className="field-label" htmlFor="candidate-typeahead">
-                    Select desired antibiotic
-                    <span className="sub">Select the beta-lactam antibiotic you are considering using.</span>
-                  </label>
-                  <CandidateSelect
-                    options={candidateOptions}
-                    drugClass={tableData.drugClass}
-                    value={candidate}
-                    onChange={(d) => { setCandidate(d); setResult(null); }}
-                    disabled={candidateOptions.length === 0}
-                  />
-                </div>
-              </div>
-
-              {/* Check button */}
-              <div style={{ marginTop: 12 }}>
-                <button
-                  type="button"
-                  className="btn-check"
-                  onClick={handleCheck}
-                  disabled={!canCheck}
-                >
+                {/* aria-disabled, not disabled: a disabled button is skipped by Tab and ignores the
+                    click that also accepts the drug name just typed. runCheck() guards it. */}
+                <button type="button" className="btn-check" onClick={handleCheck} aria-disabled={!canCheck}>
                   Check Cross-Reactivity
                 </button>
               </div>
 
-              {/* How it works */}
-              <div className="card how-it-works" style={{ marginTop: 16 }}>
-                <div className="card-title">How this tool works</div>
+              <details className="card how-it-works order-help">
+                <summary>How this tool works</summary>
                 <p>
                   This tool checks the <strong>R1 side chain similarity</strong> between a
                   patient's listed beta-lactam allergies and a candidate antibiotic. Similar R1
                   side chains are the primary driver of cross-reactivity between beta-lactams.
                 </p>
-                <p style={{ marginTop: 6 }}>
+                <p>
                   <strong>Ratings:</strong>{' '}
-                  <span style={{ color: 'var(--avoid-text)', fontWeight: 600 }}>AVOID</span> = identical R1 (high risk) ·{' '}
-                  <span style={{ color: 'var(--caution-text)', fontWeight: 600 }}>CAUTION</span> = similar R1 ·{' '}
-                  <span style={{ color: 'var(--safe-text)', fontWeight: 600 }}>LOW RISK</span> = dissimilar R1
+                  <strong className="text-avoid">AVOID</strong> = identical R1 (high risk) ·{' '}
+                  <strong className="text-caution">CAUTION</strong> = similar R1 ·{' '}
+                  <strong className="text-safe">LOW RISK</strong> = dissimilar R1
                 </p>
-                <p style={{ marginTop: 6 }}>
+                <p>
                   Multiple allergies: the <strong>worst rating</strong> across all listed
                   allergens is shown.
                 </p>
-              </div>
+              </details>
 
-              {/* Disclaimer */}
-              <div className="card disclaimer" style={{ marginTop: 12 }}>
-                <div className="disclaimer-title">⚠ Clinical Disclaimer</div>
+              <div className="card disclaimer order-disclaimer">
+                <div className="disclaimer-title">Clinical Disclaimer</div>
                 <p>
                   This is a <strong>decision support tool only</strong>. It does not account for
                   R2 side chains, reaction severity, IgE-mediated versus non-IgE-mediated
@@ -256,18 +225,19 @@ export default function App() {
               </div>
             </div>
 
-            {/* RIGHT: Results */}
-            <div>
-              <ResultsPanel result={result} candidate={resultCandidate} />
-            </div>
+            <ResultsPanel
+              result={result}
+              candidate={resultCandidate}
+              route={filters.route}
+              onRouteChange={(route) => setFilters((f) => ({ ...f, route }))}
+            />
           </div>
         )}
       </main>
 
       <footer className="app-footer">
         <p>Data based on the bundled cross-reactivity table. Always verify patient history and use clinical judgment.</p>
-        {/* Task 5: VERSION constant — consistent with header tag */}
-        <p>{VERSION} · Beta-Lactam Cross-Reactivity Tool · CrossRxBL</p>
+        <p>{VERSION} · CrossRxBL{tableData && ` · Table: ${tableData.fileName} · ${tableData.drugCount} drugs`}</p>
       </footer>
     </>
   );

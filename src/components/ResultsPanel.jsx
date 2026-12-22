@@ -1,17 +1,21 @@
 import { verdictMeta } from '../logic/assess.js';
 import { TIERS, TIER_GLYPH } from '../logic/parseTable.js';
+import { matchesRoute, routesFor } from '../logic/drugFilters.js';
+import RouteToggle from './RouteToggle.jsx';
 
 /**
  * ResultsPanel — renders the verdict banner, Why? section, and Safe Alternatives.
  */
-export default function ResultsPanel({ result, candidate }) {
+export default function ResultsPanel({ result, candidate, route, onRouteChange }) {
   if (!result) {
     return (
-      <div className="results-empty card">
-        <p>
-          Select one or more allergy drugs on the left, pick a candidate antibiotic,
-          and click <strong>Check Cross-Reactivity</strong>.
-        </p>
+      <div className="results-panel">
+        <div className="results-empty card">
+          <p>
+            Choose the patient's allergy and the antibiotic you are considering, then
+            select <strong>Check Cross-Reactivity</strong>.
+          </p>
+        </div>
       </div>
     );
   }
@@ -30,8 +34,8 @@ export default function ResultsPanel({ result, candidate }) {
       </div>
 
       {/* Why? section */}
-      <div className="card why-card" style={{ marginBottom: 16 }}>
-        <div className="card-title">Why? — Allergy-by-Allergy Breakdown</div>
+      <div className="card why-card">
+        <div className="card-title">Why?</div>
         {driverRows.map((row) => (
           <div key={row.allergyDrug} className="why-row">
             <div className="why-allergen">{row.allergyDrug}</div>
@@ -58,7 +62,10 @@ export default function ResultsPanel({ result, candidate }) {
 
       {/* Safe Alternatives */}
       <div className="card">
-        <div className="card-title">Safe Alternatives (Low Risk for All Listed Allergies)</div>
+        <div className="alt-header">
+          <div className="card-title">Safe Alternatives (low risk for all listed allergies)</div>
+          <RouteToggle route={route} onChange={onRouteChange} />
+        </div>
         {alternatives.length === 0 ? (
           <p className="no-alts">
             No beta-lactams in this table are rated SAFE for all selected allergies.
@@ -66,8 +73,8 @@ export default function ResultsPanel({ result, candidate }) {
           </p>
         ) : (
           <>
-            <AlternativesTable alternatives={alternatives} />
-            <p className="safety-note" style={{ marginTop: 10 }}>
+            <AlternativesTable alternatives={alternatives} route={route} onShowAll={() => onRouteChange('all')} />
+            <p className="safety-note">
               "Low risk" means the R1 side chain is dissimilar to all listed allergens.
               This does NOT account for R2 side chains, reaction severity, or other allergy
               mechanisms. Always verify patient history and apply clinical judgment.
@@ -121,95 +128,74 @@ const CLASS_BG_TOKEN = {
   'Monobactam':       'var(--class-bg-monobactam)',
 };
 
-/**
- * Route map for the Safe Alternatives table only.
- * Source: user-confirmed list (2026-06-02). Any drug not listed → no tag shown.
- * This is a deliberate code constant (not in the spreadsheet) because route is
- * a clinical convenience label, not cross-reactivity science.
- */
-const DRUG_ROUTE = {
-  // PO (oral)
-  'Amoxicillin':  'PO',
-  'Cefadroxil':   'PO',
-  'Cephalexin':   'PO',
-  'Cefprozil':    'PO',
-  'Cefuroxime':   'PO',
-  'Cefdinir':     'PO',
-  'Cefixime':     'PO',
-  'Cefpodoxime':  'PO',
-  // IV (intravenous)
-  'Ampicillin':    'IV',
-  'Oxacillin':     'IV',
-  'Penicillin G':  'IV',
-  'Piperacillin':  'IV',
-  'Cefazolin':     'IV',
-  'Cefotetan':     'IV',
-  'Cefoxitin':     'IV',
-  'Ceftazidime':   'IV',
-  'Ceftriaxone':   'IV',
-  'Cefepime':      'IV',
-  'Ceftaroline':   'IV',
-  'Ceftolozane':   'IV',
-  'Cefiderocol':   'IV',
-  'Ertapenem':     'IV',
-  'Imipenem':      'IV',
-  'Meropenem':     'IV',
-  'Aztreonam':     'IV',
-};
+// IV on the left, Oral on the right (owner, 2026-12-21).
+const ROUTE_COLUMNS = [
+  { value: 'IV', label: 'IV' },
+  { value: 'PO', label: 'Oral (PO)' },
+];
+const ROUTE_WORD = { IV: 'IV', PO: 'oral' };
 
-function AlternativesTable({ alternatives }) {
-  // Group by class
+/** One row per drug class; one column per route shown. */
+function AlternativesTable({ alternatives, route, onShowAll }) {
+  const shown = alternatives.filter((a) => matchesRoute(a.drug, route));
+  const hiddenCount = alternatives.length - shown.length;
+  const columns = ROUTE_COLUMNS.filter((c) => route === 'all' || c.value === route);
+  // A drug newly added to the spreadsheet has no route yet. Say so; never drop it.
+  const noRoute = shown.filter((a) => routesFor(a.drug).length === 0);
+
   const groups = [];
-  let currentClass = null;
-  for (const alt of alternatives) {
-    if (alt.drugClass !== currentClass) {
-      groups.push({ className: alt.drugClass, drugs: [alt] });
-      currentClass = alt.drugClass;
-    } else {
-      groups[groups.length - 1].drugs.push(alt);
-    }
+  for (const alt of shown) {
+    if (routesFor(alt.drug).length === 0) continue;
+    const last = groups[groups.length - 1];
+    if (last && last.className === alt.drugClass) last.drugs.push(alt.drug);
+    else groups.push({ className: alt.drugClass, drugs: [alt.drug] });
   }
 
   return (
-    <table className="alt-table" aria-label="Safe antibiotic alternatives">
-      <thead>
-        <tr>
-          <th>Antibiotic</th>
-          <th>Class</th>
-          <th>Cross-Reactivity Risk</th>
-        </tr>
-      </thead>
-      <tbody>
-        {groups.map((group) => {
-          const accentColor = CLASS_COLOR_TOKEN[group.className] || 'var(--gy5)';
-          const bgColor = CLASS_BG_TOKEN[group.className] || 'transparent';
-          return group.drugs.map((alt, i) => {
-            const route = DRUG_ROUTE[alt.drug];
-            return (
+    <>
+      {groups.length > 0 && (
+        <table className="alt-table" aria-label="Safe antibiotic alternatives">
+          <thead>
+            <tr>
+              <th scope="col">Class</th>
+              {columns.map((c) => <th key={c.value} scope="col">{c.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => (
               <tr
-                key={alt.drug}
-                className={i === 0 ? 'alt-class-group' : ''}
-                style={{ '--alt-class-color': accentColor, '--alt-class-bg': bgColor }}
+                key={g.className}
+                style={{
+                  '--alt-class-color': CLASS_COLOR_TOKEN[g.className] || 'var(--gy5)',
+                  '--alt-class-bg': CLASS_BG_TOKEN[g.className] || 'transparent',
+                }}
               >
-                <td>
-                  {alt.drug}
-                  {route && <span className="route-tag">({route})</span>}
-                </td>
-                <td>
-                  {i === 0 ? (
-                    <span className="alt-class-label" style={{ color: accentColor }}>
-                      {group.className}
-                    </span>
-                  ) : ''}
-                </td>
-                <td>
-                  <span className="badge-safe">Low Risk</span>
-                </td>
+                <th scope="row">{g.className}</th>
+                {columns.map((c) => (
+                  <td key={c.value}>
+                    {g.drugs.filter((d) => routesFor(d).includes(c.value)).map((d) => (
+                      <span key={d} className="alt-drug">{d}</span>
+                    ))}
+                  </td>
+                ))}
               </tr>
-            );
-          });
-        })}
-      </tbody>
-    </table>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {shown.length === 0 && (
+        <p className="no-alts">No {ROUTE_WORD[route]} drugs here are low risk for all listed allergies.</p>
+      )}
+      {noRoute.length > 0 && (
+        <p className="no-alts">Route not listed: {noRoute.map((a) => a.drug).join(', ')}</p>
+      )}
+      {hiddenCount > 0 && (
+        <p className="filter-notice">
+          <strong>{hiddenCount} more low-risk {hiddenCount === 1 ? 'option' : 'options'} hidden</strong>,
+          showing {ROUTE_WORD[route]} only.{' '}
+          <button type="button" onClick={onShowAll}>Show all</button>
+        </p>
+      )}
+    </>
   );
 }
