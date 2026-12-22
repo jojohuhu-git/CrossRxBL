@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { TIERS, TIER_GLYPH } from '../logic/parseTable.js';
 import { isDrugShown, LESS_USED_DRUGS } from '../logic/drugFilters.js';
-import CandidateSelect from './CandidateSelect.jsx';
+import DrugPicker from './DrugPicker.jsx';
 import RouteToggle from './RouteToggle.jsx';
 
 // Glyphs come from the shared TIER_GLYPH map (parseTable.js). The matrix
@@ -117,14 +117,13 @@ export default function TableView({ tableData, filters, onFiltersChange, onCheck
     <div className="card table-card">
       <div className="table-toolbar">
         <div className="table-search">
-          <CandidateSelect
+          <DrugPicker
             id="table-allergy"
-            options={drugs}
-            drugClass={drugClass}
-            value={allergy}
-            onChange={setAllergy}
             label="Find patient's allergy"
             placeholder="Find patient's allergy…"
+            drugs={drugs}
+            selected={allergy ? [allergy] : []}
+            onChange={([d = '']) => setAllergy(d)}
           />
         </div>
         <RouteToggle route={filters.route} onChange={(route) => onFiltersChange({ ...filters, route })} />

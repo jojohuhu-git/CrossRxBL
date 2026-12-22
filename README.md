@@ -85,7 +85,7 @@ CrossRxBL/
       assess.js              Verdict + alternatives logic — pure functions
       drugFilters.js         IV / oral routes and which drugs are shown
     components/
-      AllergySelect.jsx      Multi-select typeahead for allergy drugs
+      DrugPicker.jsx         Box for typing or choosing a drug
       ResultsPanel.jsx       Verdict banner, Why? section, alternatives table
     tests/
       parseTable.test.js     Unit + integration tests for the parser

@@ -13,10 +13,14 @@ Last updated: 2026-12-21 (feat/fit-table-route-filter).
 
 - Live: https://jojohuhu-git.github.io/CrossRxBL/
 - `main` is deployed via GitHub Actions; every push to `main` redeploys.
-- 68 unit tests passing; build clean.
+- 77 unit tests passing; build clean.
 
 ## Changelog (most recent first)
 
+- **2026-12-21 — Simpler drug typing** (feat/fit-table-route-filter): one plain `DrugPicker` box
+  replaces `AllergySelect` and `CandidateSelect`. Fixes: a full name typed and tabbed past was
+  never added; an extra Enter added a drug nobody chose; the mouse resting on the list lit up a
+  second name. 77 tests pass; build clean; typed through in a browser, desktop and phone width.
 - **2026-12-21 — Table fits its card; IV / Oral filter; less scrolling** (feat/fit-table-route-filter):
   the full table no longer runs past the white card. All / IV / Oral buttons on both tabs and a
   "Hide less-used drugs" box (ticked at the start of every visit) filter both sides of the grid.
@@ -80,8 +84,7 @@ Last updated: 2026-12-21 (feat/fit-table-route-filter).
 
 ## What's built (done)
 
-- **Cross-Reactivity Check tab** — multi-allergy select (closes on each selection) + candidate
-  select → Avoid / Caution / Low-risk verdict, per-allergy "Why?" breakdown, and a Safe
+- **Cross-Reactivity Check tab** — multi-allergy box + candidate box → Avoid / Caution / Low-risk verdict, per-allergy "Why?" breakdown, and a Safe
   Alternatives table with one row per class and IV / Oral columns.
 - **View Full Table tab** — interactive matrix that always fits its card: All / IV / Oral and
   less-used filters on both axes, pinned drug names, two-tone class shading, hover crosshair,

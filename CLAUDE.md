@@ -50,11 +50,10 @@ src/
                       Also exports EXCLUDED_FROM_ALTERNATIVES (Set of 5 drugs).
     drugFilters.js    Which drugs are shown: DRUG_ROUTES, DEFAULT_FILTERS, isDrugShown(),
                       matchesRoute(). Display only; never changes a rating.
+    drugSearch.js     How typed text becomes a chosen drug: findMatches(), resolveTyped()
   components/
-    AllergySelect.jsx     Multi-select searchable typeahead (allergies). Closes on each
-                          selection (mirrors CandidateSelect single-select behavior).
-    CandidateSelect.jsx   Single-select searchable typeahead (desired antibiotic, and the
-                          Full Table's "Find patient's allergy" box)
+    DrugPicker.jsx        The one box for typing or choosing a drug: allergies (multiple),
+                          candidate, and the Full Table's "Find patient's allergy"
     ResultsPanel.jsx      Verdict banner + "Why?" breakdown + Safe Alternatives table.
                           AlternativesTable: one row per class, IV and Oral columns.
     RouteToggle.jsx       The All / IV / Oral buttons (both tabs)
@@ -63,6 +62,7 @@ src/
     parseTable.test.js    Parser tests (incl. unknown-symbol rejection)
     assess.test.js        Verdict + alternatives tests (incl. exclusion invariants)
     drugFilters.test.jsx  Route / less-used filters, rendered through the real components
+    drugSearch.test.js    Typing a drug name
 docs/
   UPDATING-THE-TABLE.md   Non-coder admin guide for swapping the table
 .github/workflows/
@@ -193,12 +193,20 @@ keep the warm/cool alternation so neighbors stay distinguishable.
 Two tabs, in the header bar (state in `App.jsx`: `tab`, `filters`, `allergies[]`, `candidate`,
 `result`):
 
-- **Cross-Reactivity Check** — `AllergySelect` (multi) + `CandidateSelect` (single, allergens
+- **Cross-Reactivity Check** — two `DrugPicker` boxes (allergies; candidate, allergens
   excluded) + Check button → `ResultsPanel` (verdict banner, Why?, Safe Alternatives). On a phone
   the order is inputs, result, disclaimer, help (`.order-*` classes), so the verdict shows
   without scrolling.
   - **Safe Alternatives** is one row per class with IV and Oral columns. No "Low Risk" chips: the
     title and the note below the table already say it. **Keep that note** (safety invariant 3).
+  - **The drug boxes are deliberately plain** (owner, 2026-12-21: "too many features that pop
+    up"). The list opens on click or typing only, and shows names only. Text that can mean just
+    one drug is accepted when the user moves on; otherwise a line under the box says nothing was
+    added. **Never leave typed text looking as if it counted, and never guess between drugs.**
+    Enter with nothing typed does nothing (it once added an unchosen allergy). The mouse does not
+    move the highlight. Browser and spelling suggestions are off.
+  - The Check button uses `aria-disabled`, not `disabled`, so Tab reaches it and the click that
+    accepts a just-typed name also runs the check.
 - **View Full Table** — `TableView`:
   - **On desktop the table is `width: 100%` of its card with `table-layout: fixed`**, so it can
     never run past the white card. Do not give columns a pixel width or the wrap a narrower
@@ -257,8 +265,9 @@ parser fails loud by design.
 
 ## Testing
 
-- `npm test` (Vitest, node env). 68 tests across `parseTable.test.js`, `assess.test.js` and
-  `drugFilters.test.jsx`.
+- `npm test` (Vitest, node env). 77 tests across `parseTable.test.js`, `assess.test.js`,
+  `drugFilters.test.jsx` and `drugSearch.test.js`. Keyboard and mouse behavior of `DrugPicker` has
+  no automated test (no DOM library installed): check it in the browser.
 - Parser tests MUST keep covering **unknown-symbol rejection** (the fail-loud invariant) and the
   blank=SAFE case.
 - Verdict tests MUST keep covering worst-case-across-allergies, candidate-is-allergen, and the

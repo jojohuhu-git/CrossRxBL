@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react';
 import { loadTableFromUrl } from './logic/parseTable.js';
 import { assessCandidate } from './logic/assess.js';
 import { DEFAULT_FILTERS } from './logic/drugFilters.js';
-import AllergySelect from './components/AllergySelect.jsx';
-import CandidateSelect from './components/CandidateSelect.jsx';
+import DrugPicker from './components/DrugPicker.jsx';
 import ResultsPanel from './components/ResultsPanel.jsx';
 import TableView from './components/TableView.jsx';
 
@@ -46,15 +45,14 @@ export default function App() {
       });
   }, []);
 
-  function handleAddAllergy(drug) {
-    if (!allergies.includes(drug)) {
-      setAllergies((prev) => [...prev, drug]);
-      setResult(null); // clear stale result
-    }
+  // Changing either input clears the old result, so it can never describe a different pair.
+  function handleAllergies(next) {
+    setAllergies(next);
+    setResult(null);
   }
 
-  function handleRemoveAllergy(drug) {
-    setAllergies((prev) => prev.filter((d) => d !== drug));
+  function handleCandidate([drug = '']) {
+    setCandidate(drug);
     setResult(null);
   }
 
@@ -86,11 +84,6 @@ export default function App() {
   }
 
   const canCheck = tableData && allergies.length > 0 && candidate;
-
-  // Candidate options: all drugs except those that are selected allergens
-  const candidateOptions = tableData
-    ? tableData.drugs.filter((d) => !allergies.includes(d))
-    : [];
 
   return (
     <>
@@ -173,25 +166,31 @@ export default function App() {
             <div className="input-panel">
               <div className="card order-inputs">
                 <label className="field-label" htmlFor="allergy-typeahead">Patient is allergic to</label>
-                <AllergySelect
+                <DrugPicker
+                  id="allergy-typeahead"
+                  placeholder="Type or choose one or more…"
+                  multiple
                   drugs={tableData.drugs}
-                  drugClass={tableData.drugClass}
                   selected={allergies}
-                  onAdd={handleAddAllergy}
-                  onRemove={handleRemoveAllergy}
+                  onChange={handleAllergies}
+                  taken={allergies}
+                  takenNote="is already added"
                 />
 
                 <label className="field-label" htmlFor="candidate-typeahead">Antibiotic you are considering</label>
-                <CandidateSelect
+                <DrugPicker
                   id="candidate-typeahead"
-                  options={candidateOptions}
-                  drugClass={tableData.drugClass}
-                  value={candidate}
-                  onChange={(d) => { setCandidate(d); setResult(null); }}
-                  disabled={candidateOptions.length === 0}
+                  placeholder="Type or choose one…"
+                  drugs={tableData.drugs}
+                  selected={candidate ? [candidate] : []}
+                  onChange={handleCandidate}
+                  taken={allergies}
+                  takenNote="is listed as an allergy"
                 />
 
-                <button type="button" className="btn-check" onClick={handleCheck} disabled={!canCheck}>
+                {/* aria-disabled, not disabled: a disabled button is skipped by Tab and ignores the
+                    click that also accepts the drug name just typed. runCheck() guards it. */}
+                <button type="button" className="btn-check" onClick={handleCheck} aria-disabled={!canCheck}>
                   Check Cross-Reactivity
                 </button>
               </div>

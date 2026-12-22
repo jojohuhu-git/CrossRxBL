@@ -171,7 +171,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 .table-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
 .table-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .table-search { width: 215px; }
-.table-search .field-box { margin: 0; min-height: 34px; padding: 2px 4px; }
+.table-search .drug-picker { margin: 0; }
+.table-search .field-box { min-height: 34px; padding: 2px 4px; }
 .table-caveat { flex: 1 1 330px; font-size: 13px; line-height: 1.25; color: var(--gy2); }
 
 .matrix-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
@@ -294,21 +295,19 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 .field-label { display: block; font-weight: 600; margin-bottom: 4px; }
 
 /* Search boxes: the chosen drugs sit inside the box, next to where you type */
-.typeahead-wrap { position: relative; }
+.drug-picker { position: relative; margin-bottom: 12px; }
 .field-box {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
   min-height: 40px;
-  margin-bottom: 12px;
   padding: 4px 5px;
   border: 1px solid var(--gy4);
   border-radius: var(--rads);
   background: var(--wh);
 }
 .field-box:focus-within { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-veil); }
-.chip-list { display: contents; }
 .chip {
   display: inline-flex;
   align-items: center;
@@ -321,26 +320,29 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
   white-space: nowrap;
 }
 .chip button { background: none; border: 0; padding: 0 7px; font-size: 17px; line-height: 1.2; }
-.typeahead-input { flex: 1 1 60px; min-width: 60px; border: 0; background: none; padding: 4px 5px; }
-.typeahead-input:focus-visible { outline: none; } /* .field-box shows the focus */
-.typeahead-input::placeholder { color: var(--gy2); opacity: 1; }
-.typeahead-dropdown {
+.field-box { cursor: text; }
+.field-box input { flex: 1 1 60px; min-width: 60px; border: 0; background: none; padding: 4px 5px; }
+.field-box input:focus-visible { outline: none; } /* .field-box shows the focus */
+.field-box input::placeholder { color: var(--gy2); opacity: 1; }
+.picker-clear { background: none; border: 0; padding: 0 8px; font-size: 18px; line-height: 1.2; color: var(--gy2); }
+.picker-list {
   position: absolute;
   top: 100%;
   left: 0;
   right: 0;
-  min-width: 215px;
   max-height: 260px;
   overflow-y: auto;
   z-index: 10;
+  list-style: none;
   background: var(--wh);
   border: 1px solid var(--gy4);
   border-radius: var(--rads);
   box-shadow: 0 4px 14px rgba(0,0,0,0.18);
 }
-.typeahead-option { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; cursor: pointer; }
-.typeahead-option.active, .typeahead-option:hover { background: var(--blue-lt); }
-.typeahead-option .opt-class { font-size: 12px; color: var(--gy2); }
+.picker-list li { padding: 6px 10px; cursor: pointer; }
+.picker-list li:hover { background: var(--gy7); }
+.picker-list li.active { background: var(--blue-lt); color: var(--blue-text); font-weight: 600; }
+.picker-note { margin-top: 4px; font-size: 13px; color: var(--avoid-text); }
 
 .btn-check {
   width: 100%;
@@ -352,8 +354,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
   font-size: 15px;
   font-weight: 700;
 }
-.btn-check:hover:not(:disabled) { background: var(--blue-dk); }
-.btn-check:disabled { background: var(--gy6); color: var(--gy2); cursor: not-allowed; }
+.btn-check:hover { background: var(--blue-dk); }
+.btn-check[aria-disabled="true"] { background: var(--gy6); color: var(--gy2); cursor: not-allowed; }
 
 .how-it-works, .disclaimer { font-size: 13px; color: var(--gy2); }
 .how-it-works summary { cursor: pointer; font-weight: 600; }
@@ -429,7 +431,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
   .tab-btn { flex: 1; padding: 0 4px; }
 
   /* Under 16px, iPhones zoom the page in when you tap a text box */
-  .typeahead-input { font-size: 16px; }
+  .field-box input { font-size: 16px; }
+  .picker-list li { padding-block: 11px; }
   .chip { padding-block: 4px; }
 
   .app-body { display: flex; flex-direction: column; align-items: stretch; padding: 10px 10px 0; gap: 10px; }
@@ -439,7 +442,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
   .order-disclaimer { order: 3; }
   .order-help { order: 4; }
   .card { padding: 12px; }
-  .field-box { min-height: 44px; margin-bottom: 8px; }
+  .field-box { min-height: 44px; }
+  .drug-picker { margin-bottom: 8px; }
   .verdict-banner { padding: 10px 14px; }
 
   .route-toggle button { height: 42px; }

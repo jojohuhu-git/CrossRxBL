@@ -58,7 +58,7 @@ describe('starting state', () => {
 
   it('is what the app opens with, and nothing the user enters is saved', () => {
     const files = ['App.jsx', 'main.jsx', 'components/TableView.jsx', 'components/ResultsPanel.jsx',
-      'components/RouteToggle.jsx', 'components/AllergySelect.jsx', 'components/CandidateSelect.jsx',
+      'components/RouteToggle.jsx', 'components/DrugPicker.jsx',
       'logic/drugFilters.js'].map((f) => readFileSync(join(src, f), 'utf8'));
     expect(files[0]).toContain('useState(DEFAULT_FILTERS)');
     for (const code of files) {
