@@ -168,7 +168,7 @@ export function assessCandidate({ allergies, candidate, drugs, drugClass, matrix
  * Build the sorted list of SAFE alternatives (SAFE for ALL selected allergies).
  * Excludes the allergen drugs themselves.
  */
-function buildAlternatives({ allergies, drugs, drugClass, matrix }) {
+export function buildAlternatives({ allergies, drugs, drugClass, matrix }) {
   const allergySet = new Set(allergies);
   const safeList = [];
 

@@ -21,15 +21,12 @@ const LEGEND = [
   [TIERS.SELF, 'Same drug', ''],
 ];
 
-// With this few columns there is room to write the drug names across, not up.
+// With this few columns the grid fits a phone without sideways scrolling.
 const FEW_COLUMNS = 14;
 
-// Class names that need a line break to fit over a single narrow column.
-const NARROW_CLASS_LABEL = {
-  '4th Gen Ceph': ['4th', 'Gen'],
-  'Siderophore Ceph': ['Sidero-', 'phore'],
-  'Monobactam': ['Mono-', 'bactam'],
-};
+// A class with one drug has its name written up its single square-width column.
+// This one is too long even for that.
+const SHORT_CLASS_LABEL = { 'Siderophore Ceph': 'Siderophore' };
 
 const NO_SELECTION = { row: null, col: null };
 
@@ -52,9 +49,8 @@ function buildClassGroups(drugs, drugClass) {
  *   tableData       : { drugs, drugClass, matrix }
  *   filters         : { route, hideLessUsed }          shared with Safe Alternatives
  *   onFiltersChange : (filters) => void
- *   onCheckPair     : (allergyDrug, candidateDrug) => void
  */
-export default function TableView({ tableData, filters, onFiltersChange, onCheckPair }) {
+export default function TableView({ tableData, filters, onFiltersChange }) {
   const { drugs, drugClass, matrix } = tableData;
 
   const [hover, setHover] = useState(NO_SELECTION);
@@ -97,8 +93,16 @@ export default function TableView({ tableData, filters, onFiltersChange, onCheck
     return meta;
   }
 
-  const toggle = (row, col) =>
-    setPicked((s) => (s.row === row && s.col === col ? NO_SELECTION : { row, col }));
+  // Selecting the same thing again clears it, highlight included: on a phone the last square
+  // tapped counts as hovered, so without setHover its row and column would stay lit.
+  function toggle(row, col) {
+    if (picked.row === row && picked.col === col) {
+      setPicked(NO_SELECTION);
+      setHover(NO_SELECTION);
+    } else {
+      setPicked({ row, col });
+    }
+  }
 
   function onKey(e, fn) {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -115,74 +119,70 @@ export default function TableView({ tableData, filters, onFiltersChange, onCheck
 
   return (
     <div className="card table-card">
-      <div className="table-toolbar">
-        <div className="table-search">
-          <DrugPicker
-            id="table-allergy"
-            label="Find patient's allergy"
-            placeholder="Find patient's allergy…"
-            drugs={drugs}
-            selected={allergy ? [allergy] : []}
-            onChange={([d = '']) => setAllergy(d)}
-          />
+      {/* Beside the grid on a wide screen, above it on a narrower one */}
+      <div className="table-side">
+        <div className="table-toolbar">
+          <div className="table-search">
+            <DrugPicker
+              id="table-allergy"
+              label="Find patient's allergy"
+              placeholder="Find patient's allergy…"
+              drugs={drugs}
+              selected={allergy ? [allergy] : []}
+              onChange={([d = '']) => setAllergy(d)}
+            />
+          </div>
+          <RouteToggle route={filters.route} onChange={(route) => onFiltersChange({ ...filters, route })} />
+          <label className="less-used">
+            <input
+              type="checkbox"
+              checked={filters.hideLessUsed}
+              onChange={(e) => onFiltersChange({ ...filters, hideLessUsed: e.target.checked })}
+            />
+            Hide less-used drugs ({drugs.filter((d) => LESS_USED_DRUGS.has(d)).length})
+          </label>
+          <div className="matrix-legend">
+            {LEGEND.map(([tier, label, detail]) => (
+              <span key={tier}>
+                <span className={`ml-sym ${TIER_META[tier].cls}`}>{TIER_META[tier].sym}</span>
+                {label}
+                {detail && <span className="legend-detail">{detail}</span>}
+              </span>
+            ))}
+          </div>
+          <p className="table-caveat">
+            Low risk is based on R1 side chain only. It does not account for R2 side chains,
+            reaction severity, or other mechanisms.
+          </p>
         </div>
-        <RouteToggle route={filters.route} onChange={(route) => onFiltersChange({ ...filters, route })} />
-        <label className="less-used">
-          <input
-            type="checkbox"
-            checked={filters.hideLessUsed}
-            onChange={(e) => onFiltersChange({ ...filters, hideLessUsed: e.target.checked })}
-          />
-          Hide less-used drugs ({drugs.filter((d) => LESS_USED_DRUGS.has(d)).length})
-        </label>
-        <div className="matrix-legend">
-          {LEGEND.map(([tier, label, detail]) => (
-            <span key={tier}>
-              <span className={`ml-sym ${TIER_META[tier].cls}`}>{TIER_META[tier].sym}</span>
-              {label}
-              {detail && <span className="legend-detail">{detail}</span>}
-            </span>
-          ))}
-        </div>
-        <p className="table-caveat">
-          Low risk is based on R1 side chain only. It does not account for R2 side chains,
-          reaction severity, or other mechanisms.
-        </p>
-      </div>
 
-      {hiddenCount > 0 && (
-        <p className="filter-notice">
-          <strong>Showing {cols.length} of {drugs.length} drugs.</strong>{' '}
-          {allergy && !colSet.has(allergy)
-            ? `${allergy} added as the patient's allergy.`
-            : <span className="filter-hint">Any other allergy: find it above.</span>}{' '}
-          <button type="button" onClick={() => onFiltersChange({ route: 'all', hideLessUsed: false })}>
-            Show all
-          </button>
-        </p>
-      )}
-
-      <div className={`focus-readout ${readout ? readout.cls : 'empty'}`} aria-live="polite">
-        {readout ? (
-          <>
-            <span>Allergic to <strong>{sel.row}</strong>, considering <strong>{sel.col}</strong>:</span>
-            <strong className="focus-verdict">{readout.verdict}</strong>
-            <span>{readout.desc}</span>
-            <span className="focus-actions">
-              <button type="button" className="focus-check-pair" onClick={() => onCheckPair(sel.row, sel.col)}>
-                Check this pair
-              </button>
-              <button type="button" className="focus-clear" onClick={() => setPicked(NO_SELECTION)}>
-                Clear
-              </button>
-            </span>
-          </>
-        ) : (
-          <span>
-            Select any square to read it in plain language.
-            {!few && <span className="swipe-hint"> Swipe the grid sideways to see every drug.</span>}
-          </span>
+        {hiddenCount > 0 && (
+          <p className="filter-notice">
+            <strong>Showing {cols.length} of {drugs.length} drugs.</strong>{' '}
+            {allergy && !colSet.has(allergy)
+              ? `${allergy} added as the patient's allergy.`
+              : <span className="filter-hint">Any other allergy: find it above.</span>}{' '}
+            <button type="button" onClick={() => onFiltersChange({ route: 'all', hideLessUsed: false })}>
+              Show all
+            </button>
+          </p>
         )}
+
+        <div className={`focus-readout ${readout ? readout.cls : 'empty'}`} aria-live="polite">
+          {readout ? (
+            <>
+              <span>Allergic to <strong>{sel.row}</strong>, considering <strong>{sel.col}</strong>:</span>
+              <strong className="focus-verdict">{readout.verdict}</strong>
+              <span>{readout.desc}</span>
+              <span className="focus-hint">Select the square again to clear it.</span>
+            </>
+          ) : (
+            <span>
+              Select any square to read it in plain language.
+              {!few && <span className="swipe-hint"> Swipe the grid sideways to see every drug.</span>}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="matrix-box" onMouseLeave={() => setHover(NO_SELECTION)}>
@@ -198,7 +198,7 @@ export default function TableView({ tableData, filters, onFiltersChange, onCheck
             <tr className="class-band-row">
               <td className="corner" />
               {colGroups.map((g) => {
-                const narrow = !few && g.drugs.length === 1 ? NARROW_CLASS_LABEL[g.className] : null;
+                const narrow = g.drugs.length === 1;
                 return (
                   <th
                     key={g.className}
@@ -207,7 +207,7 @@ export default function TableView({ tableData, filters, onFiltersChange, onCheck
                     title={g.className}
                     className={`class-band-cell class-first-col ${g.shade}${narrow ? ' narrow' : ''}`}
                   >
-                    {narrow ? <>{narrow[0]}<br />{narrow[1]}</> : g.className}
+                    <span>{(narrow && SHORT_CLASS_LABEL[g.className]) || g.className}</span>
                   </th>
                 );
               })}

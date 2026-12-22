@@ -29,7 +29,7 @@ Live site: https://jojohuhu-git.github.io/CrossRxBL/
 ```bash
 npm install
 npm run dev      # dev server (http://localhost:5173/CrossRxBL/ — note the /CrossRxBL/ path)
-npm test         # 50 unit tests (parser + verdict logic), node environment
+npm test         # unit tests, node environment
 npm run build    # production build to dist/
 ```
 
@@ -144,7 +144,7 @@ convenience label, not cross-reactivity science.
 - **Every visit starts at All with "Hide less-used drugs" ticked** (`DEFAULT_FILTERS`).
 - **The app must not remember anything entered before.** No localStorage, sessionStorage or
   cookies; search boxes set `autoComplete="off"`; `main.jsx` reloads a page the browser brings
-  back from its Back/Forward cache. The two tabs share filters in page memory only.
+  back from its Back/Forward cache. Changing tabs also goes back to All (`openTab`).
 - **The filter applies to BOTH axes of the matrix.** Filtering only the columns left IV drugs
   showing under Oral, which the owner reported as a bug. One exception: the allergy picked in
   the search box always gets a row, so an oral-only clinic can look up an IV drug allergy.
@@ -190,13 +190,21 @@ keep the warm/cool alternation so neighbors stay distinguishable.
 
 ## UI structure
 
-Two tabs, in the header bar (state in `App.jsx`: `tab`, `filters`, `allergies[]`, `candidate`,
-`result`):
+Two tabs, in the header bar (state in `App.jsx`: `tab`, `filters`, `allergies[]`, `candidate`):
 
-- **Cross-Reactivity Check** — two `DrugPicker` boxes (allergies; candidate, allergens
-  excluded) + Check button → `ResultsPanel` (verdict banner, Why?, Safe Alternatives). On a phone
+- **Cross-Reactivity Check** — an allergy `DrugPicker` and, once it has an allergy, a second
+  box "Check a specific antibiotic" → `ResultsPanel` (verdict banner, Why?, Safe Alternatives).
+  There is no Check button: both answers are worked out on every render. On a phone
   the order is inputs, result, disclaimer, help (`.order-*` classes), so the verdict shows
   without scrolling.
+  - **Safe Alternatives shows as soon as there is an allergy** (owner, 2026-12-21: some clinicians
+    do not know which antibiotic to consider). The second
+    box is hidden until then, because an empty box and a grey button beside the list read as a
+    step still to do. Choosing a drug there adds the verdict above the list. Do not add a mode,
+    tab or button for this: the owner wants the screen kept uncluttered.
+  - Removing the last allergy also clears the second drug, so it cannot carry over to the next
+    patient. `DrugPicker` accepts typed text on the Tab key itself, not only on blur, because the
+    second box must exist before the browser moves focus to it.
   - **Safe Alternatives** is one row per class with IV and Oral columns. No "Low Risk" chips: the
     title and the note below the table already say it. **Keep that note** (safety invariant 3).
   - **The drug boxes are deliberately plain** (owner, 2026-12-21: "too many features that pop
@@ -205,19 +213,19 @@ Two tabs, in the header bar (state in `App.jsx`: `tab`, `filters`, `allergies[]`
     added. **Never leave typed text looking as if it counted, and never guess between drugs.**
     Enter with nothing typed does nothing (it once added an unchosen allergy). The mouse does not
     move the highlight. Browser and spelling suggestions are off.
-  - The Check button uses `aria-disabled`, not `disabled`, so Tab reaches it and the click that
-    accepts a just-typed name also runs the check.
 - **View Full Table** — `TableView`:
-  - **On desktop the table is `width: 100%` of its card with `table-layout: fixed`**, so it can
-    never run past the white card. Do not give columns a pixel width or the wrap a narrower
-    max-width; that caused the original overflow. The page is the only thing that scrolls: do
-    not add `overflow` to `.matrix-box` there, or the pinned drug names stop pinning.
+  - **On desktop every cell is a true square** (owner, 2026-12-21), sized by `--cell` in
+    `index.css`: 26 to 36px to suit the window height, but never wider than `--cell-fit`, the
+    largest square that keeps the table inside its white card. Never let anything override
+    `--cell-fit`; that would bring back the original overflow. The page is the only thing that
+    scrolls: do not add `overflow` to `.matrix-box` there, or the pinned drug names stop pinning.
+  - **From 1151px wide, the controls sit beside the grid** (`.table-side`), using the room square
+    cells leave. Below that they sit above it.
   - **On a phone (≤700px) `.matrix-box` is its own scroll area**, so names stay pinned both ways
     and page text keeps its normal size. The owner chose the grid only; a list view was
     rejected. "Swipe the grid sideways" shows because a row can look all clear while its red
     squares are off-screen.
-  - **≤14 columns** (`FEW_COLUMNS`, i.e. Oral): names written across, not up. Fits a phone with
-    no sideways scrolling.
+  - **≤14 columns** (`FEW_COLUMNS`, i.e. Oral): fits a phone with no sideways scrolling.
   - **The top-left corner is blank on purpose** (owner, 2026-12-21). The matrix is currently
     symmetric, so reading it either way gives the same answer. If a future table is NOT
     symmetric, ask the owner about bringing the axis labels back.
@@ -226,7 +234,8 @@ Two tabs, in the header bar (state in `App.jsx`: `tab`, `filters`, `allergies[]`
   - **Class dividers are plain cell borders**, which works because the table uses
     `border-collapse: separate` (under `collapse`, sticky headers lose their borders). There is
     no measured overlay any more.
-  - Hover crosshair, click-to-select readout in plain language, "Check this pair", and
+  - Hover crosshair, click-to-select readout in plain language (select the square again to
+    clear it; the owner had "Check this pair" and the Clear button removed), and
     "Find patient's allergy", which scrolls to the row (`scroll-margin-top` keeps it clear of
     the pinned headers). Cells and headers work with Enter/Space.
   - A missing rating **throws**; it must never look like a blank "low risk" square.
@@ -265,7 +274,7 @@ parser fails loud by design.
 
 ## Testing
 
-- `npm test` (Vitest, node env). 77 tests across `parseTable.test.js`, `assess.test.js`,
+- `npm test` (Vitest, node env). 81 tests across `parseTable.test.js`, `assess.test.js`,
   `drugFilters.test.jsx` and `drugSearch.test.js`. Keyboard and mouse behavior of `DrugPicker` has
   no automated test (no DOM library installed): check it in the browser.
 - Parser tests MUST keep covering **unknown-symbol rejection** (the fail-loud invariant) and the

@@ -167,8 +167,9 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 }
 
 /* ── Full Table tab ───────────────────────────────────────────── */
-.table-tab-wrap { max-width: 1532px; margin: 0 auto; padding: 10px 16px 0; }
+.table-tab-wrap { max-width: 1200px; margin: 0 auto; padding: 10px 16px 0; }
 .table-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
+.table-side { display: flex; flex-direction: column; gap: 8px; }
 .table-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .table-search { width: 215px; }
 .table-search .drug-picker { margin: 0; }
@@ -212,25 +213,27 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 .focus-readout.caution { background: var(--caution-bg); border-color: var(--caution-border); }
 .focus-readout.safe { background: var(--safe-bg); border-color: var(--safe-border); }
 .focus-verdict { text-transform: uppercase; }
-.focus-actions { margin-left: auto; display: inline-flex; gap: 8px; }
-.focus-actions button { border: 1px solid var(--gy4); border-radius: var(--rads); background: var(--wh); padding: 2px 10px; font-size: 13px; }
-.focus-actions .focus-check-pair { background: var(--blue); border-color: var(--blue); color: var(--wh); font-weight: 600; }
-.focus-actions .focus-check-pair:hover { background: var(--blue-dk); }
+.focus-hint { margin-left: auto; font-size: 13px; color: var(--gy2); }
 
 /* Phone only: a row can look all clear while its red squares are off to the right */
 .swipe-hint { display: none; }
 
-/* The matrix. On a desktop the table is as wide as the card and never wider, so there is
-   no sideways scrolling and the page is the only thing that scrolls: do not add overflow
-   to .matrix-box there, or the pinned drug names stop pinning. */
+/* The matrix. Every square is --cell wide AND --cell tall (owner, 2026-12-21: "a clean square
+   grid"). --cell-fit is the widest square that keeps the table inside its card, and it always
+   wins, so there is no sideways scrolling and the page is the only thing that scrolls: do not
+   add overflow to .matrix-box on a desktop, or the pinned drug names stop pinning. */
+.matrix-box { container-type: inline-size; } /* makes 100cqw below the width of this box */
 .matrix-table {
-  width: 100%;
+  --cell-fit: calc((100cqw - 128px) / var(--cols));
+  /* Fit a short window, but not below a readable 26px or above 36px */
+  --cell: min(var(--cell-fit), clamp(26px, calc((100vh - var(--above)) / var(--rows)), 36px));
+  --above: 360px; /* everything above the squares */
+  --row-h: var(--cell);
+  width: calc(128px + var(--cols) * var(--cell));
   table-layout: fixed;
   border-collapse: separate; /* sticky headers lose their borders under "collapse" */
   border-spacing: 0;
-  font-size: 13px;
-  /* Shrink rows to fit a short window, but never below a readable 20px */
-  --row-h: clamp(20px, calc((100vh - 330px) / var(--rows)), 28px);
+  font-size: min(13px, calc(var(--cell) * 0.6)); /* smaller only when the squares are tiny */
 }
 .row-head-col { width: 128px; }
 .matrix-table th, .matrix-table td {
@@ -248,13 +251,15 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 .matrix-table .class-shade-b { background: var(--class-b); color: var(--class-b-text); }
 .matrix-table .corner { background: var(--navy); }
 .matrix-table .corner-pinned { position: sticky; top: var(--header-h); left: 0; z-index: 4; }
-.class-band-cell { height: 32px; font-size: 11px; line-height: 1.15; }
+.class-band-cell { height: 32px; font-size: min(11px, calc(var(--cell) * 0.42)); line-height: 1.15; }
+.class-band-row:has(.narrow) .class-band-cell { height: 78px; }
 .class-band-cell.narrow { font-size: 10px; }
+.class-band-cell.narrow span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
 .matrix-table .col-head {
   position: sticky;
   top: var(--header-h);
   z-index: 3;
-  height: 96px;
+  height: 100px;
   padding-bottom: 5px;
   vertical-align: bottom;
   cursor: pointer;
@@ -265,6 +270,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
   left: 0;
   z-index: 2;
   padding: 0 6px;
+  line-height: 1.2; /* so the text never makes a row taller than its squares */
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -291,6 +297,7 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
   gap: 16px;
   align-items: start;
 }
+.order-inputs .drug-picker:last-child { margin-bottom: 0; }
 .input-panel, .results-panel { display: grid; gap: 12px; }
 .field-label { display: block; font-weight: 600; margin-bottom: 4px; }
 
@@ -344,19 +351,6 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 .picker-list li.active { background: var(--blue-lt); color: var(--blue-text); font-weight: 600; }
 .picker-note { margin-top: 4px; font-size: 13px; color: var(--avoid-text); }
 
-.btn-check {
-  width: 100%;
-  height: 44px;
-  background: var(--blue);
-  color: var(--wh);
-  border: 0;
-  border-radius: 6px;
-  font-size: 15px;
-  font-weight: 700;
-}
-.btn-check:hover { background: var(--blue-dk); }
-.btn-check[aria-disabled="true"] { background: var(--gy6); color: var(--gy2); cursor: not-allowed; }
-
 .how-it-works, .disclaimer { font-size: 13px; color: var(--gy2); }
 .how-it-works summary { cursor: pointer; font-weight: 600; }
 .how-it-works p { margin-top: 8px; }
@@ -396,22 +390,24 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 .error-banner { background: var(--avoid-bg); border: 1px solid var(--avoid-border); border-radius: var(--rad); padding: 18px 20px; color: var(--avoid-text); }
 .error-banner h2 { font-size: 16px; margin-bottom: 6px; }
 
-/* Few enough drugs to write the names across instead of up */
-@media (min-width: 701px) {
-  .matrix-table.few { width: min(100%, calc(128px + var(--cols) * 100px)); --row-h: 28px; }
-  .few .class-band-cell { height: 22px; }
-  .few .col-head { height: 30px; padding: 0; vertical-align: middle; }
-  .few .col-head span { writing-mode: horizontal-tb; transform: none; }
+/* Whole-pixel squares, so every grid line is equally sharp. Older browsers skip this. */
+@supports (width: round(down, 1.5px, 1px)) {
+  .matrix-table { --cell: round(down, min(var(--cell-fit), clamp(26px, calc((100vh - var(--above)) / var(--rows)), 36px)), 1px); }
 }
 
-/* Narrower columns: keep the one-drug class names readable instead of clipped */
-@media (max-width: 1320px) {
-  .class-band-cell.narrow { font-size: 9px; letter-spacing: -0.2px; }
-}
-@media (max-width: 1150px) {
-  .class-band-cell.narrow { height: 66px; padding: 2px 0; font-size: 10px; letter-spacing: 0; writing-mode: vertical-rl; transform: rotate(180deg); }
-  /* the half-turn above also turns the divider line, so draw it on the other side */
-  .matrix-table .class-band-cell.narrow { border-left: 0; border-right: 2px solid var(--navy-lt); }
+/* Wide screen: square cells leave room at the side, so the controls sit beside the grid
+   (as they do on the Check tab) and more of the grid fits without scrolling. */
+@media (min-width: 1151px) {
+  .table-card { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; padding: 14px; }
+  .table-side { position: sticky; top: calc(var(--header-h) + 14px); gap: 14px; }
+  .table-toolbar { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .table-search { width: 100%; }
+  .table-caveat { flex: none; }
+  .matrix-legend { flex-direction: column; }
+  .legend-detail { display: inline; }
+  .focus-readout { padding: 8px 10px; }
+  .focus-hint { margin-left: 0; }
+  .matrix-table { --above: 268px; }
 }
 
 /* Small laptops and tablets: give the header text room */
@@ -455,9 +451,9 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 
   .table-tab-wrap { padding: 6px 4px 0; }
   .table-card { flex-flow: row wrap; align-items: center; gap: 7px 12px; padding: 8px 6px; }
-  .table-card > * { flex: 0 0 100%; min-width: 0; }
+  .table-side > *, .matrix-box { flex: 0 0 100%; min-width: 0; }
   /* Let the toolbar's parts be ordered among the card's: grid first, notes after it */
-  .table-toolbar { display: contents; }
+  .table-side, .table-toolbar { display: contents; }
   .filter-hint { display: none; }
   .swipe-hint { display: inline; }
   .table-search { flex: 0 0 100%; }
@@ -469,9 +465,9 @@ button:focus-visible, input:focus-visible, summary:focus-visible {
 
   /* The grid gets its own scroll area on a phone, so the drug names stay in view
      while you swipe and the rest of the page keeps its normal text size. */
-  .matrix-box { overflow: auto; max-height: calc(100dvh - 350px); min-height: 260px; border: 1px solid var(--gy6); overscroll-behavior: contain; }
+  .matrix-box { container-type: normal; overflow: auto; max-height: calc(100dvh - 350px); min-height: 260px; border: 1px solid var(--gy6); overscroll-behavior: contain; }
   .focus-readout { order: 1; min-height: 50px; }
-  .matrix-table { --row-h: 29px; width: max(100%, calc(110px + var(--cols) * 32px)); }
+  .matrix-table { --row-h: 29px; font-size: 13px; width: max(100%, calc(110px + var(--cols) * 32px)); }
   .row-head-col { width: 110px; }
   .matrix-table.few { width: max(100%, calc(100px + var(--cols) * 22px)); }
   .few .row-head-col { width: 100px; }

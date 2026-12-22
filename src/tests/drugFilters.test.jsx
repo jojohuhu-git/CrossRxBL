@@ -11,7 +11,7 @@ import { fileURLToPath } from 'url';
 import { read, utils } from 'xlsx';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parseSheetData } from '../logic/parseTable.js';
-import { assessCandidate } from '../logic/assess.js';
+import { assessCandidate, buildAlternatives } from '../logic/assess.js';
 import {
   DEFAULT_FILTERS, DRUG_ROUTES, LESS_USED_DRUGS, ROUTE_OPTIONS, isDrugShown,
 } from '../logic/drugFilters.js';
@@ -32,17 +32,19 @@ const IV = table.drugs.filter((d) => !ORAL.includes(d) || ['Ampicillin', 'Cefuro
 const noop = () => {};
 const renderGrid = (filters, tableData = table) =>
   renderToStaticMarkup(
-    <TableView tableData={tableData} filters={filters} onFiltersChange={noop} onCheckPair={noop} />
+    <TableView tableData={tableData} filters={filters} onFiltersChange={noop} />
   );
 const all = (html, re) => [...html.matchAll(re)].map((m) => m[1]);
 const columns = (html) => all(html, /title="Considering ([^("]+) \(/g);
 const rowNames = (html) => all(html, /title="Allergic to ([^("]+) \(/g);
 
-const renderResults = (allergies, route, tableData = table) =>
+const renderResults = (allergies, route, tableData = table, candidate = 'Cephalexin') =>
   renderToStaticMarkup(
     <ResultsPanel
-      result={assessCandidate({ allergies, candidate: 'Cephalexin', ...tableData })}
-      candidate="Cephalexin" route={route} onRouteChange={noop}
+      result={candidate ? assessCandidate({ allergies, candidate, ...tableData }) : null}
+      candidate={candidate}
+      alternatives={allergies.length ? buildAlternatives({ allergies, ...tableData }) : null}
+      route={route} onRouteChange={noop}
     />
   );
 const alternatives = (html) => all(html, /class="alt-drug">([^<]+)</g);
@@ -137,6 +139,38 @@ describe('Safe Alternatives', () => {
     const html = renderResults(['Amoxicillin'], 'all');
     expect(html).not.toContain('badge-safe');
     expect(html).toContain('This does NOT account for R2 side chains');
+  });
+});
+
+describe('safe list from the allergy alone (owner, 2026-12-21)', () => {
+  const listOnly = (allergies, route = 'all') => renderResults(allergies, route, table, null);
+
+  it('lists the same drugs with or without a drug to consider, for every allergy', () => {
+    for (const allergy of table.drugs.filter((d) => d !== 'Cephalexin')) {
+      const html = listOnly([allergy]);
+      expect(alternatives(html).length).toBeGreaterThan(0);
+      expect(alternatives(html)).toEqual(alternatives(renderResults([allergy], 'all')));
+    }
+  });
+
+  it('never lists a drug the spreadsheet rates avoid or caution for ANY listed allergy', () => {
+    for (const a of table.drugs) for (const b of table.drugs) {
+      for (const d of alternatives(listOnly([a, b]))) {
+        expect([a, b, d, table.matrix[a][d], table.matrix[b][d]]).toEqual([a, b, d, 'SAFE', 'SAFE']);
+      }
+    }
+  });
+
+  it('shows no verdict, but keeps the R1-only caution', () => {
+    const html = listOnly(['Amoxicillin']);
+    expect(html).not.toContain('verdict-banner');
+    expect(html).toContain('This does NOT account for R2 side chains');
+  });
+
+  it('shows no drugs before an allergy is chosen', () => {
+    const html = listOnly([]);
+    expect(alternatives(html)).toEqual([]);
+    expect(html).toContain('Choose the patient');
   });
 });
 
